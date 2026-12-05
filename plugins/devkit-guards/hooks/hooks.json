@@ -1,0 +1,40 @@
+{
+  "description": "dev-kit guards",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/db-safety-guard.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Checking for destructive database commands"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/tool-guardian.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Checking for dangerous shell commands"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/secret-scanner.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Scanning the write for secrets"
+          }
+        ]
+      }
+    ]
+  }
+}

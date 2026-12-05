@@ -10,6 +10,14 @@
 `.claude/commands/<command>.md`, and every agent role is described in `.claude/agents/<role>.md`.
 Open the file and follow it step by step — the rules are the same whichever tool runs them.
 
+**AI setup is authored once, under `.claude/`.** Agents (`.claude/agents/`), skills
+(`.claude/skills/<name>/SKILL.md`) and path-scoped rules (`.claude/rules/*.md`, `paths:`) are the
+sources; `make ai-sync` writes the Copilot copies (`.github/agents/*.agent.md`, `.github/skills/`,
+`.github/instructions/*.instructions.md`) and the pre-commit hook refuses a commit where they are
+stale. Never edit a generated copy. Third-party skills are installed from their source at a pinned
+commit with `kit skills add <name>`, never pasted in. MCP servers live in `.mcp.json` (read by
+Claude Code, Copilot CLI and VS Code); secrets in it are `${VAR}` references, never values.
+
 ## Ground rules
 
 - **Issue first.** No work without a GitHub issue. Branches are `<type>/<issue>-<slug>`

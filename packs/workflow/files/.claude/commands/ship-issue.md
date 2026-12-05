@@ -172,6 +172,7 @@ from the top. Gate on the **comment** (stage completed, no unresolved blocker), 
 
 ## Batch mode (an orchestrator drives several `/ship-issue` runs)
 
+The **orchestrator** agent (`.claude/agents/orchestrator.md`) runs this loop.
 One run still ships one issue. Merges must land one at a time because each can invalidate the next
 PR's green run, so the orchestrator runs a **two-stage pipeline**:
 

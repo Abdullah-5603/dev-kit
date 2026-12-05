@@ -4,9 +4,12 @@
 #   kit list                                   list available packs
 #   kit init <dir> --name <Name> --repo <owner/repo> [--packs a,b] [--board <n>] [--branch main]
 #                  [--hub pages|artifact|both|none]   where the hub pack publishes (default: pages)
+#                  [--mcp a,b] [--skills a,b]         MCP servers / third-party skills from the catalogs
 #   kit add <pack>[,<pack>...]   [--project <dir>]   add packs to an installed project
 #   kit update                   [--project <dir>]   pull newer pack files, keep local edits
 #   kit doctor                   [--project <dir>]   check prerequisites and project health
+#   kit skills list|add|update|remove [<name>] [--project <dir>]   third-party skills, from source
+#   kit mcp list|add [<name>[,<name>...]]       [--project <dir>]   MCP servers in .mcp.json
 #
 # Requires: bash 4+, git, jq. `gh` is needed by the workflow pack at run time, not here.
 set -euo pipefail
@@ -18,6 +21,8 @@ fi
 KIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KIT_VERSION="$(cat "$KIT_ROOT/VERSION")"
 PACKS_DIR="$KIT_ROOT/packs"
+SKILLS_CATALOG="${KIT_SKILLS_CATALOG:-$KIT_ROOT/catalog/skills.json}"
+MCP_CATALOG="${KIT_MCP_CATALOG:-$KIT_ROOT/catalog/mcp.json}"
 INSTRUCTION_FILES=("CLAUDE.md" ".github/copilot-instructions.md" "AGENTS.md")
 
 die()  { printf '❌ %s\n' "$*" >&2; exit 1; }
@@ -201,6 +206,17 @@ apply_packs() { # apply_packs <project> <mode> — (re)install every pack listed
   if git -C "$proj" rev-parse --git-dir >/dev/null 2>&1 && [[ -d "$proj/.githooks" ]]; then
     git -C "$proj" config core.hooksPath .githooks
   fi
+  ai_sync "$proj"
+}
+
+ai_sync() { # mirror .claude/ agents, skills and rules for Copilot (core pack script, needs node)
+  local proj="$1"
+  [[ -f "$proj/scripts/kit/core-ai-sync.mjs" ]] || return 0
+  if command -v node >/dev/null 2>&1; then
+    node "$proj/scripts/kit/core-ai-sync.mjs" --root "$proj" >/dev/null
+  else
+    warn "node not found: Copilot copies of .claude/ agents and skills not written (run 'make ai-sync' later)"
+  fi
 }
 
 # ---------------------------------------------------------------- commands
@@ -212,9 +228,11 @@ cmd_list() {
 }
 
 cmd_init() {
-  local dir="" name="" repo="" pack_list="" board="" branch="main" hub="pages"
+  local dir="" name="" repo="" pack_list="" board="" branch="main" hub="pages" mcp_list="" skill_list=""
   while (($#)); do
     case "$1" in
+      --mcp) mcp_list="$2"; shift 2 ;;
+      --skills) skill_list="$2"; shift 2 ;;
       --name) name="$2"; shift 2 ;;
       --repo) repo="$2"; shift 2 ;;
       --packs) pack_list="$2"; shift 2 ;;
@@ -230,6 +248,11 @@ cmd_init() {
   [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--repo must look like owner/repo"
   [[ -z "$board" || "$board" =~ ^[0-9]+$ ]] || die "--board must be a GitHub Project number"
   [[ "$hub" =~ ^(pages|artifact|both|none)$ ]] || die "--hub must be pages, artifact, both or none"
+  local m s
+  IFS=',' read -r -a mcp_names <<<"$mcp_list"
+  for m in "${mcp_names[@]}"; do [[ -z "$m" ]] || mcp_known "$m" || die "unknown MCP server '$m' (run: kit mcp list)"; done
+  IFS=',' read -r -a skill_names <<<"$skill_list"
+  for s in "${skill_names[@]}"; do [[ -z "$s" ]] || skill_known "$s" || die "unknown skill '$s' (run: kit skills list)"; done
 
   mkdir -p "$dir"; dir="$(cd "$dir" && pwd)"
   [[ -f "$dir/.kit/kit.json" ]] && die "$dir already has a kit install — use 'kit add' or 'kit update'"
@@ -255,6 +278,9 @@ cmd_init() {
 
   info "Installing dev-kit $KIT_VERSION into $dir"
   apply_packs "$dir" init
+  ((${#mcp_names[@]})) && mcp_add "$dir" "${mcp_names[@]}"
+  for s in "${skill_names[@]}"; do [[ -z "$s" ]] || skill_install "$dir" "$s" "" 0; done
+  ((${#skill_names[@]})) && ai_sync "$dir"
   info ""
   info "✅ Installed: ${ordered[*]}"
   info "Next: cd $dir && make help"
@@ -315,8 +341,157 @@ cmd_doctor() {
   else
     warn "git hooks not active (git config core.hooksPath .githooks)"; ok=1
   fi
+  if [[ -f "$dir/scripts/kit/core-ai-sync.mjs" ]] && command -v node >/dev/null 2>&1; then
+    if node "$dir/scripts/kit/core-ai-sync.mjs" --root "$dir" --check >/dev/null 2>&1; then info "✅ Copilot copies of .claude/ agents, skills and rules in sync"
+    else warn "Copilot copies of .claude/ agents, skills or rules are stale (run: make ai-sync)"; ok=1; fi
+  fi
   info "kit version: $(jq -r .kitVersion "$dir/.kit/kit.json") · packs: $(jq -r '.packs | join(", ")' "$dir/.kit/kit.json")"
   return $ok
+}
+
+# ---------------------------------------------------------------- third-party skills
+# Catalog entries: { "<name>": { repo, path, ref (full commit SHA), license, description } }.
+# Nothing is vendored in the kit: `kit skills add` fetches the skill from its own repository at
+# the pinned commit, copies it to .claude/skills/<name>/ and records the source in .kit/kit.json.
+skill_known() { jq -e --arg n "$1" 'has($n)' "$SKILLS_CATALOG" >/dev/null 2>&1; }
+
+tree_sum() { # checksum of every file under a directory (relative path + content)
+  local d="$1" f t
+  t="$(mktemp)"
+  while IFS= read -r -d '' f; do printf '%s %s\n' "${f#"$d"/}" "$(sha "$f")"; done \
+    < <(find "$d" -type f -print0 | LC_ALL=C sort -z) > "$t"
+  sha "$t"; rm -f "$t"
+}
+
+skill_fetch() { # skill_fetch <repo-url> <ref> <path> <out-dir> — copies <path> at <ref> into <out-dir>
+  local url="$1" ref="$2" sub="$3" out="$4" g
+  g="$(mktemp -d)"
+  git -C "$g" init -q
+  if ! git -C "$g" fetch -q --depth 1 "$url" "$ref" 2>/dev/null; then
+    git -C "$g" fetch -q --filter=blob:none "$url" 2>/dev/null || { rm -rf "$g"; die "cannot fetch $url"; }
+  fi
+  local commit
+  commit="$(git -C "$g" rev-parse -q --verify "$ref^{commit}" 2>/dev/null || git -C "$g" rev-parse FETCH_HEAD)"
+  git -C "$g" cat-file -e "$commit:$sub/SKILL.md" 2>/dev/null || { rm -rf "$g"; die "$url@$ref has no $sub/SKILL.md"; }
+  mkdir -p "$out"
+  git -C "$g" archive "$commit" "$sub" | tar -x -C "$out" --strip-components="$(awk -F/ '{print NF}' <<<"$sub")"
+  # Keep the licence with the skill: if the folder has none, take the repository's.
+  if ! compgen -G "$out/LICENSE*" >/dev/null; then
+    local lic
+    for lic in LICENSE LICENSE.md LICENSE.txt; do
+      if git -C "$g" cat-file -e "$commit:$lic" 2>/dev/null; then git -C "$g" show "$commit:$lic" > "$out/LICENSE.txt"; break; fi
+    done
+  fi
+  printf '%s' "$commit"
+  rm -rf "$g"
+}
+
+skill_install() { # skill_install <project> <name> <ref-override> <force>
+  local proj="$1" name="$2" ref_override="$3" force="$4" lock="$1/.kit/kit.json"
+  local entry repo sub ref license dest tmp commit
+  entry="$(jq -c --arg n "$name" '.[$n]' "$SKILLS_CATALOG")"
+  repo="$(jq -r .repo <<<"$entry")"; sub="$(jq -r .path <<<"$entry")"
+  ref="${ref_override:-$(jq -r .ref <<<"$entry")}"; license="$(jq -r '.license // "see the skill"' <<<"$entry")"
+  [[ "$name" =~ ^[a-z0-9-]{1,64}$ ]] || die "skill name '$name' must be lowercase letters, digits and hyphens"
+  dest="$proj/.claude/skills/$name"
+  if [[ -e "$dest" && "$force" != 1 ]]; then
+    local recorded; recorded="$(jq -r --arg n "$name" '.skills[$n].checksum // empty' "$lock")"
+    [[ -n "$recorded" ]] || die ".claude/skills/$name exists and was not installed by kit (remove it or pick another name)"
+    [[ "$(tree_sum "$dest")" == "$recorded" ]] || die ".claude/skills/$name has local edits; re-run with --force to replace them"
+  fi
+  [[ "$repo" == */* && "$repo" != *://* && "$repo" != /* ]] && repo="https://github.com/$repo"
+  tmp="$(mktemp -d)"
+  commit="$(skill_fetch "$repo" "$ref" "$sub" "$tmp/skill")"
+  if [[ -f "$tmp/skill/SKILL.md" ]]; then
+    local fname; fname="$(sed -n '2,/^---$/p' "$tmp/skill/SKILL.md" | sed -n 's/^name:[[:space:]]*//p' | head -1 | tr -d "\"'")"
+    [[ -z "$fname" || "$fname" == "$name" ]] || warn "$name: SKILL.md says name '$fname'; Copilot needs it to match the folder — edit it or use that name"
+  fi
+  rm -rf "$dest"; mkdir -p "$(dirname "$dest")"; mv "$tmp/skill" "$dest"; rm -rf "$tmp"
+  jq --arg n "$name" --arg r "$repo" --arg p "$sub" --arg c "$commit" --arg l "$license" --arg s "$(tree_sum "$dest")" \
+    '.skills[$n] = {repo: $r, path: $p, ref: $c, license: $l, checksum: $s}' "$lock" > "$lock.tmp" && mv "$lock.tmp" "$lock"
+  info "  + .claude/skills/$name  ($repo @ ${commit:0:12}, licence: $license)"
+}
+
+cmd_skills() {
+  local sub="${1:-list}"; shift || true
+  [[ -f "$SKILLS_CATALOG" ]] || die "skills catalog not found: $SKILLS_CATALOG"
+  local names="" ref="" force=0 a=()
+  while (($#)); do
+    case "$1" in
+      --ref) ref="$2"; shift 2 ;;
+      --force) force=1; shift ;;
+      --project) a+=(--project "$2"); shift 2 ;;
+      -*) die "unknown option $1" ;;
+      *) names="$1"; shift ;;
+    esac
+  done
+  local dir n
+  case "$sub" in
+    list)
+      local installed="{}"
+      if dir="$(project_dir "${a[@]}" 2>/dev/null)"; then installed="$(jq -c '.skills // {}' "$dir/.kit/kit.json")"; fi
+      jq -r --argjson i "$installed" 'to_entries[] | "  \(if $i[.key] then "●" else "○" end) \(.key | . + (" " * (24 - length)))\(.value.description)  [\(.value.license)]"' "$SKILLS_CATALOG"
+      info "  ● installed   install: kit skills add <name>   (fetched from its own repo at a pinned commit)" ;;
+    add|update)
+      dir="$(project_dir "${a[@]}")"
+      [[ -n "$names" || "$sub" == update ]] || die "usage: kit skills add <name>[,<name>...]"
+      [[ -n "$names" ]] || names="$(jq -r '.skills // {} | keys | join(",")' "$dir/.kit/kit.json")"
+      IFS=',' read -r -a list <<<"$names"
+      for n in "${list[@]}"; do
+        skill_known "$n" || die "unknown skill '$n' (run: kit skills list)"
+        if [[ "$sub" == update ]]; then
+          jq -e --arg n "$n" '.skills[$n]' "$dir/.kit/kit.json" >/dev/null || die "$n is not installed"
+          skill_install "$dir" "$n" "$ref" "$force"
+        else
+          skill_install "$dir" "$n" "$ref" "$force"
+        fi
+      done
+      ai_sync "$dir" ;;
+    remove)
+      dir="$(project_dir "${a[@]}")"
+      [[ -n "$names" ]] || die "usage: kit skills remove <name>"
+      jq -e --arg n "$names" '.skills[$n]' "$dir/.kit/kit.json" >/dev/null || die "$names was not installed by kit"
+      rm -rf "$dir/.claude/skills/$names"
+      jq --arg n "$names" 'del(.skills[$n])' "$dir/.kit/kit.json" > "$dir/.kit/kit.json.tmp" && mv "$dir/.kit/kit.json.tmp" "$dir/.kit/kit.json"
+      ai_sync "$dir"; info "  - .claude/skills/$names" ;;
+    *) die "usage: kit skills list|add|update|remove [<name>]" ;;
+  esac
+}
+
+# ---------------------------------------------------------------- MCP servers
+# Catalog entries: { "<name>": { description, env: [VAR...], server: { ...mcpServers entry... } } }.
+# .mcp.json is read by Claude Code, Copilot CLI and VS Code. Secrets are ${VAR} references only.
+mcp_known() { jq -e --arg n "$1" 'has($n)' "$MCP_CATALOG" >/dev/null 2>&1; }
+
+mcp_add() { # mcp_add <project> <name...> — adds catalog servers to .mcp.json, keeps existing entries
+  local proj="$1"; shift
+  local f="$proj/.mcp.json" n
+  [[ -f "$f" ]] || printf '{ "mcpServers": {} }\n' > "$f"
+  for n in "$@"; do
+    [[ -n "$n" ]] || continue
+    mcp_known "$n" || die "unknown MCP server '$n' (run: kit mcp list)"
+    if jq -e --arg n "$n" '.mcpServers[$n]' "$f" >/dev/null; then info "  = .mcp.json already has $n"; continue; fi
+    jq --arg n "$n" --slurpfile c "$MCP_CATALOG" '.mcpServers[$n] = $c[0][$n].server' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+    info "  + .mcp.json: $n"
+    local vars; vars="$(jq -r --arg n "$n" '.[$n].env // [] | join(", ")' "$MCP_CATALOG")"
+    [[ -z "$vars" ]] || info "    set in your shell, never in the file: $vars"
+  done
+}
+
+cmd_mcp() {
+  local sub="${1:-list}"; shift || true
+  [[ -f "$MCP_CATALOG" ]] || die "MCP catalog not found: $MCP_CATALOG"
+  local names="" a=()
+  while (($#)); do case "$1" in --project) a+=(--project "$2"); shift 2 ;; -*) die "unknown option $1" ;; *) names="$1"; shift ;; esac; done
+  case "$sub" in
+    list) jq -r 'to_entries[] | "  \(.key | . + (" " * (14 - length)))\(.value.description)\(if (.value.env // []) | length > 0 then "  [needs: \(.value.env | join(", "))]" else "" end)"' "$MCP_CATALOG" ;;
+    add)
+      [[ -n "$names" ]] || die "usage: kit mcp add <name>[,<name>...]"
+      local dir; dir="$(project_dir "${a[@]}")"
+      IFS=',' read -r -a list <<<"$names"
+      mcp_add "$dir" "${list[@]}" ;;
+    *) die "usage: kit mcp list|add <name>" ;;
+  esac
 }
 
 main() {
@@ -328,8 +503,10 @@ main() {
     add) cmd_add "$@" ;;
     update) cmd_update "$@" ;;
     doctor) cmd_doctor "$@" ;;
+    skills) cmd_skills "$@" ;;
+    mcp) cmd_mcp "$@" ;;
     version|--version) echo "$KIT_VERSION" ;;
-    help|-h|--help) sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    help|-h|--help) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) die "unknown command '$cmd' (try: kit help)" ;;
   esac
 }

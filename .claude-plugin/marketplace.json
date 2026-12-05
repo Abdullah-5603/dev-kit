@@ -1,0 +1,23 @@
+{
+  "name": "dev-kit",
+  "owner": { "name": "dev-kit contributors" },
+  "metadata": {
+    "description": "The Claude Code parts of dev-kit as plugins. For the full workflow (lifecycle, board, CI, release, hub) install the kit with `kit init`."
+  },
+  "plugins": [
+    {
+      "name": "devkit-guards",
+      "source": "./plugins/devkit-guards",
+      "description": "Safety hooks: blocks destructive shell and database commands and stops secrets being written to files",
+      "category": "security",
+      "tags": ["safety", "hooks", "secrets"]
+    },
+    {
+      "name": "devkit-team",
+      "source": "./plugins/devkit-team",
+      "description": "AI team roles for an issue-to-release workflow, from business analyst to DevOps, with the DevOps skill",
+      "category": "development",
+      "tags": ["agents", "workflow", "qa"]
+    }
+  ]
+}

@@ -39,7 +39,7 @@ Text files are rendered on copy. Use only these variables (from the project's `.
 | `{{GITHUB_OWNER}}` / `{{GITHUB_REPO_NAME}}` | `acme` / `budget` |
 | `{{DEFAULT_BRANCH}}` | `main` |
 | `{{BOARD_NUMBER}}` | GitHub Project number; may be empty — scripts read `.kit/kit.json` at run time instead |
-| `{{KIT_VERSION}}` | `0.1.0` |
+| `{{KIT_VERSION}}` | `0.3.0` |
 | `{{HUB_TARGET}}` / `{{HUB_ARTIFACT_SLUG}}` | `pages` (`pages`·`artifact`·`both`·`none`, set by `kit init --hub`) / `""` until the hub pack's first artifact publish — hub pack only |
 
 A file that must contain a literal `{{X}}` for some other templating system cannot be
@@ -63,10 +63,43 @@ Packs never call stack-specific commands. They rely on:
 - **Scripts** go in `scripts/kit/<pack>-*.sh` (bash, `set -euo pipefail`, shellcheck-clean) or
   `scripts/kit/<pack>-*.mjs` (Node ≥ 18, standard library only — Node is always present because
   Claude Code needs it). No npm dependencies in kit tooling.
-- **Claude Code surfaces** — commands in `.claude/commands/`, agents in `.claude/agents/`,
-  skills in `.claude/skills/`, hooks in `.claude/hooks/`. Anything load-bearing in them must also
-  be stated in the pack's `instructions.md` as prose, because Copilot and other agents cannot load
-  a skill or a hook.
+- **AI surfaces are authored once, in Claude Code's format** — commands in `.claude/commands/`,
+  agents in `.claude/agents/`, skills in `.claude/skills/<name>/SKILL.md`, path-scoped rules in
+  `.claude/rules/<name>.md`, hooks in `.claude/hooks/`. Never ship `.github/agents`,
+  `.github/skills` or `.github/instructions` files: `make ai-sync` generates them in the project.
+  Anything load-bearing must also be stated in the pack's `instructions.md` as prose, because not
+  every tool loads a skill, a rule or a hook.
+
+## Agents, skills and rules
+
+| Surface | Frontmatter | Notes |
+|---|---|---|
+| `.claude/agents/<name>.md` | `name` (= file name), `description` (when to use it), optional `tools`, `model`, `color` | Copilot gets `name` + `description` + body |
+| `.claude/skills/<name>/SKILL.md` | `name` (= folder; lowercase, digits, hyphens; ≤ 64), `description` (what + when; ≤ 1024), optional `license` | Under 500 lines; detail in `references/*.md` beside it |
+| `.claude/rules/<name>.md` | `description`, `paths:` (YAML list of quoted globs) | Becomes a Copilot `.instructions.md` with `applyTo` |
+
+Keep frontmatter values on one line. A rule belongs to the pack whose files it governs (the
+Makefile rule is in `core`, the workflow-file rule in `cicd-actions`).
+
+## Hooks
+
+A pack that ships a hook ships **one Node script** that accepts both payloads — Claude Code
+(`tool_name`, `tool_input`; deny with `hookSpecificOutput.permissionDecision`) and Copilot
+(`toolName`, `toolArgs`; deny with a top-level `permissionDecision`) — registered in the pack's
+`settings.json` and in `files/.github/hooks/<pack>.json` (`version: 1`, `preToolUse`). Copilot
+denies the tool call when a hook exits non-zero, so a hook exits 0 and decides through its JSON;
+a crash must allow, not brick the agent. Every hook has a `node:test` suite. The `guards` and
+`db-safety` packs are the reference.
+
+## Catalogs and plugins
+
+- `catalog/skills.json` — third-party skills: `repo`, `path`, `ref` (full 40-character commit
+  SHA), `license`, `description`. Add only skills under an open licence, and bump `ref`
+  deliberately after reading the diff.
+- `catalog/mcp.json` — MCP servers: `description`, `env` (variables the user must set) and the
+  `server` entry for `.mcp.json`. Header and env values are `${VAR}` references, never secrets.
+- After changing an agent, skill or guard hook, run `bash tools/build-plugins.sh` and commit
+  `plugins/`; the tests fail when it is out of date.
 
 ## Content rules (this repository is public)
 

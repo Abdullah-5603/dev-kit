@@ -9,7 +9,9 @@
 #  4. update semantics: a no-op update changes nothing; a locally edited kit file is kept
 #     and the new version is written as <file>.kit-new; project text in CLAUDE.md survives
 #  5. `kit add` pulls in dependencies
-#  6. privacy scan: no email addresses, GitHub Project IDs or private terms in shipped content
+#  6. AI setup: Copilot mirrors, `kit skills` from a local source repo, `kit mcp`, catalogs
+#  7. Claude Code plugin marketplace is valid and up to date with the packs
+#  8. privacy scan: no email addresses, GitHub Project IDs or private terms in shipped content
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -28,7 +30,7 @@ export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 echo "▶ shellcheck"
 mapfile -t shells < <(
   { echo "$KIT"; echo "$ROOT/tests/run.sh"
-    find "$ROOT/packs" -type f \( -name '*.sh' -o -path '*/.githooks/*' \) ; } | sort -u)
+    find "$ROOT/packs" "$ROOT/tools" -type f \( -name '*.sh' -o -path '*/.githooks/*' \) ; } | sort -u)
 if command -v shellcheck >/dev/null 2>&1; then
   for f in "${shells[@]}"; do
     if out="$(shellcheck -x "$f" 2>&1)"; then ok "shellcheck ${f#"$ROOT"/}"
@@ -58,6 +60,11 @@ assert_project() { # assert_project <dir> <label>
   check "$label: settings.json is valid JSON" jq -e . "$d/.claude/settings.json"
   check "$label: make help" make -C "$d" help
   check "$label: git hooks active" test "$(git -C "$d" config core.hooksPath)" = .githooks
+  check "$label: Copilot mirrors in sync (ai-sync --check)" node "$d/scripts/kit/core-ai-sync.mjs" --root "$d" --check
+  local n_src n_out
+  n_src="$( { find "$d/.claude/agents" -name '*.md' 2>/dev/null || true; } | wc -l | tr -d ' ')"
+  n_out="$( { find "$d/.github/agents" -name '*.agent.md' 2>/dev/null || true; } | wc -l | tr -d ' ')"
+  check "$label: every agent has a Copilot copy ($n_src)" test "$n_src" = "$n_out"
   local f
   while IFS= read -r f; do check "$label: $f is valid JSON" jq -e . "$d/$f"; done \
     < <(cd "$d" && find . -name '*.json' -not -path './.git/*' | sed 's|^\./||')
@@ -118,8 +125,66 @@ else bad "init --hub artifact"; fi
 rejects_bad_hub() { ! "$KIT" init "$WORK/hubbad" --name X --repo a/b --hub ftp; }
 check "--hub rejects unknown targets" rejects_bad_hub
 
+echo "▶ AI setup"
+d="$WORK/ai"
+"$KIT" init "$d" --name "AI Test" --repo test-owner/ai-test > /dev/null 2>&1
+# A local skill source repository stands in for GitHub so the test runs offline.
+src="$WORK/skill-src"
+mkdir -p "$src/skills/demo-skill/references"
+printf -- '---\nname: demo-skill\ndescription: A demo. Use in tests.\nallowed-tools: Bash\n---\n# Demo\n' > "$src/skills/demo-skill/SKILL.md"
+echo "ref" > "$src/skills/demo-skill/references/r.md"
+echo "Demo licence" > "$src/LICENSE"
+git -C "$src" init -q && git -C "$src" add -A && git -C "$src" commit -qm src
+sha1="$(git -C "$src" rev-parse HEAD)"
+jq -n --arg r "file://$src" --arg s "$sha1" \
+  '{"demo-skill": {repo: $r, path: "skills/demo-skill", ref: $s, license: "MIT", description: "demo"}}' > "$WORK/skills.json"
+export KIT_SKILLS_CATALOG="$WORK/skills.json"
+if "$KIT" skills add demo-skill --project "$d" > "$WORK/skills.log" 2>&1; then ok "kit skills add"
+else bad "kit skills add"; cat "$WORK/skills.log"; fi
+check "skill copied with its references" test -f "$d/.claude/skills/demo-skill/references/r.md"
+check "repository licence kept with the skill" grep -q 'Demo licence' "$d/.claude/skills/demo-skill/LICENSE.txt"
+check "source pinned in .kit/kit.json" test "$(jq -r '.skills["demo-skill"].ref' "$d/.kit/kit.json")" = "$sha1"
+check "skill mirrored for Copilot" test -f "$d/.github/skills/demo-skill/SKILL.md"
+check "Copilot copy drops Claude-only keys" bash -c "! grep -q allowed-tools '$d/.github/skills/demo-skill/SKILL.md'"
+echo "edit" >> "$d/.claude/skills/demo-skill/SKILL.md"
+refuses_edited() { ! "$KIT" skills update demo-skill --project "$d" > /dev/null 2>&1; }
+check "update refuses to overwrite a locally edited skill" refuses_edited
+check "update --force replaces it" "$KIT" skills update demo-skill --force --project "$d"
+check "removing the edit restored the source" bash -c "! grep -q '^edit' '$d/.claude/skills/demo-skill/SKILL.md'"
+check "kit skills remove" "$KIT" skills remove demo-skill --project "$d"
+check "removed skill's Copilot copy is gone" test ! -e "$d/.github/skills/demo-skill"
+not_ours() { mkdir -p "$d/.claude/skills/demo-skill" && ! "$KIT" skills add demo-skill --project "$d" > /dev/null 2>&1; }
+check "add refuses a skill folder kit did not install" not_ours
+unset KIT_SKILLS_CATALOG
+check "kit mcp add playwright,context7" "$KIT" mcp add playwright,context7 --project "$d"
+check ".mcp.json has both servers" jq -e '.mcpServers.playwright and .mcpServers.context7' "$d/.mcp.json"
+jq '.mcpServers.playwright.args = ["custom"]' "$d/.mcp.json" > "$d/.mcp.tmp" && mv "$d/.mcp.tmp" "$d/.mcp.json"
+"$KIT" mcp add playwright --project "$d" > /dev/null 2>&1
+check "kit mcp add keeps an existing entry" jq -e '.mcpServers.playwright.args == ["custom"]' "$d/.mcp.json"
+rejects_mcp() { ! "$KIT" mcp add nope --project "$d" > /dev/null 2>&1; }
+check "kit mcp add rejects unknown servers" rejects_mcp
+check "skills catalog: every entry pinned to a full commit SHA" \
+  jq -e 'to_entries | all(.value.ref | test("^[0-9a-f]{40}$")) and all(.value.license | length > 0) and all(.key | test("^[a-z0-9-]{1,64}$"))' "$ROOT/catalog/skills.json"
+check "MCP catalog: no literal secrets (headers and env use \${VAR})" \
+  jq -e '[.[].server | (.headers // {}), (.env // {}) | .[]] | all(test("\\$\\{[A-Z0-9_]+\\}"))' "$ROOT/catalog/mcp.json"
+
+echo "▶ plugin marketplace"
+if [[ -f "$ROOT/.claude-plugin/marketplace.json" ]]; then
+  check "marketplace.json is valid JSON" jq -e '.name and .owner.name and (.plugins | length > 0)' "$ROOT/.claude-plugin/marketplace.json"
+  while IFS= read -r src_dir; do
+    check "plugin $src_dir exists with plugin.json" jq -e .name "$ROOT/$src_dir/.claude-plugin/plugin.json"
+  done < <(jq -r '.plugins[].source' "$ROOT/.claude-plugin/marketplace.json")
+  out="$WORK/plugins"
+  if bash "$ROOT/tools/build-plugins.sh" "$out" > "$WORK/plugins.log" 2>&1; then
+    check "plugins/ is up to date with the packs (tools/build-plugins.sh)" diff -r "$ROOT/plugins" "$out"
+  else bad "tools/build-plugins.sh"; cat "$WORK/plugins.log"; fi
+  if command -v claude >/dev/null 2>&1; then
+    check "claude plugin validate ." claude plugin validate "$ROOT"
+  fi
+fi
+
 echo "▶ privacy scan"
-scan_paths=("$ROOT/packs" "$ROOT/docs" "$ROOT/README.md" "$ROOT/bin")
+scan_paths=("$ROOT/packs" "$ROOT/docs" "$ROOT/README.md" "$ROOT/bin" "$ROOT/catalog" "$ROOT/plugins" "$ROOT/tools" "$ROOT/.claude-plugin")
 emails="$(grep -rnoIE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "${scan_paths[@]}" \
   | grep -vE '@(example\.(com|org)|anthropic\.com|users\.noreply\.github\.com)' || true)"
 if [[ -z "$emails" ]]; then ok "no real email addresses"; else bad "email addresses found:"; echo "$emails"; fi

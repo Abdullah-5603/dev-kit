@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": ".github/hooks/guards/run.sh tool-guardian",
+        "cwd": ".",
+        "timeoutSec": 10
+      },
+      {
+        "type": "command",
+        "bash": ".github/hooks/guards/run.sh secret-scanner",
+        "cwd": ".",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

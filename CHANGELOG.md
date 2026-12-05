@@ -3,6 +3,28 @@
 All notable changes to dev-kit. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning: [SemVer](https://semver.org/).
 
+## [0.3.0] — unreleased
+
+### Added
+- **One AI setup for Claude Code and Copilot.** Agents, skills and path-scoped rules are written
+  once under `.claude/`; `make ai-sync` (core) generates `.github/agents/*.agent.md`,
+  `.github/skills/` and `.github/instructions/*.instructions.md`, and the pre-commit hook and
+  `kit doctor` refuse stale copies.
+- **`agents` pack:** DevOps Engineer and Security Expert agents, a domain-specialist template,
+  the `devops` skill, a `domain-content` skill template, `/new-agent` and `/new-skill`.
+- **Orchestrator agent** (workflow): batch mode for `/ship-issue`.
+- **`guards` pack:** a tool guardian (destructive shell, pipe-to-shell, force pushes, hook
+  bypasses) and a secret scanner for file writes, as one script per hook serving both Claude Code
+  and Copilot.
+- **Path-scoped rules:** Makefile (core), accessibility (workflow), tests (testing) and GitHub
+  Actions workflows (cicd-actions).
+- **`kit skills list|add|update|remove`:** third-party skills installed from their own repository
+  at a pinned commit (`catalog/skills.json`), with their licence and a checksum; nothing vendored.
+- **`kit mcp list|add`** and `kit init --mcp a,b`: MCP servers from `catalog/mcp.json` into
+  `.mcp.json`, secrets as `${VAR}` references only.
+- **Claude Code plugin marketplace:** `/plugin marketplace add joresa/dev-kit`, then
+  `devkit-guards` and `devkit-team`, generated from the packs by `tools/build-plugins.sh`.
+
 ## [0.2.0] — unreleased
 
 ### Added

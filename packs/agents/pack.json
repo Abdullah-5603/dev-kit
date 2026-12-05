@@ -1,0 +1,10 @@
+{
+  "name": "agents",
+  "description": "Extra AI team roles (DevOps Engineer, Security Expert, domain specialist template) with their skills, and /new-agent and /new-skill for growing the team",
+  "requires": ["workflow"],
+  "seedOnly": [
+    ".claude/agents/domain-specialist.md",
+    ".claude/skills/domain-content/SKILL.md",
+    ".claude/skills/domain-content/references/sources.md"
+  ]
+}

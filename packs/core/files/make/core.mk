@@ -1,6 +1,6 @@
 # dev-kit core targets — managed by dev-kit (`kit update` replaces this file).
 
-.PHONY: help check test e2e instructions-sync kit-doctor
+.PHONY: help check test e2e instructions-sync ai-sync ai-sync-check ai-sync-test kit-doctor
 
 help: ## List make targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | sort -u \
@@ -22,6 +22,15 @@ instructions-sync: ## Copy CLAUDE.md to .github/copilot-instructions.md and AGEN
 	@mkdir -p .github
 	@cp CLAUDE.md .github/copilot-instructions.md && cp CLAUDE.md AGENTS.md
 	@echo "✅ AI instruction files in sync"
+
+ai-sync: ## Mirror .claude/ agents, skills and rules for Copilot (.github/agents, skills, instructions)
+	@node scripts/kit/core-ai-sync.mjs
+
+ai-sync-check: ## Fail if the Copilot copies of .claude/ agents, skills or rules are out of date
+	@node scripts/kit/core-ai-sync.mjs --check
+
+ai-sync-test: ## Run the ai-sync generator's tests
+	@node --test scripts/kit/core-ai-sync.test.mjs
 
 kit-doctor: ## Check the dev-kit install (needs the kit checkout: KIT=../dev-kit)
 	@$(or $(KIT),../dev-kit)/bin/kit doctor --project .

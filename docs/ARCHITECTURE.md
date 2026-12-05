@@ -35,6 +35,46 @@ flowchart LR
 5. **Merges `.claude/settings.json`** — permission allow/deny lists and hooks from every pack,
    plus anything the project already had.
 6. **Activates git hooks** — `git config core.hooksPath .githooks`.
+7. **Mirrors the AI setup for Copilot** — `make ai-sync` (below).
+8. **Optional:** `--mcp a,b` adds MCP servers to `.mcp.json`; `--skills a,b` installs
+   third-party skills from their source.
+
+## One AI setup for Claude Code and Copilot
+
+Agents, skills and path-scoped rules are written once, in Claude Code's format, under `.claude/`.
+`scripts/kit/core-ai-sync.mjs` (`make ai-sync`, also run by `kit init/add/update`) writes the
+Copilot copies, and the pre-commit hook runs it with `--check`:
+
+| Source (edit this) | Copilot copy (generated) | Conversion |
+|---|---|---|
+| `.claude/agents/<name>.md` | `.github/agents/<name>.agent.md` | frontmatter reduced to `name`, `description` (Claude tool and model names mean nothing to Copilot) |
+| `.claude/skills/<name>/**` | `.github/skills/<name>/**` | whole folder; `SKILL.md` keeps `name`, `description`, `license`, `metadata` |
+| `.claude/rules/**/<name>.md` (`paths:`) | `.github/instructions/<name>.instructions.md` | `paths` → `applyTo` |
+
+Copilot's cloud agent, code review and VS Code read the `.github/` folders; Copilot CLI also reads
+`.claude/`, and keeps the first copy of a skill it finds. Generated paths are listed in
+`.github/.ai-sync.json`: a deleted source removes its copy, and a file the project wrote by hand
+is never overwritten. Slash commands stay in `.claude/commands/` (Copilot CLI reads them as skills;
+every other tool follows them as written procedures).
+
+Hooks cannot be converted mechanically (the two tools send different JSON), so each guard pack
+ships one Node script that understands both payloads, registered in `.claude/settings.json` and
+in `.github/hooks/<pack>.json`.
+
+**MCP.** `.mcp.json` (`mcpServers`) is read by Claude Code, Copilot CLI and VS Code. Secrets are
+`${VAR}` references, never values. Copilot's cloud agent takes MCP servers from the repository's
+settings instead — copy the entries there by hand, with `COPILOT_MCP_`-prefixed secrets.
+
+**Third-party skills come from source.** `catalog/skills.json` names each skill's repository,
+folder, licence and a pinned commit; nothing is copied into dev-kit. `kit skills add <name>`
+fetches that commit, copies the folder (and the repository's licence when the folder has none) to
+`.claude/skills/<name>/`, and records the source and a checksum in `.kit/kit.json`.
+`kit skills update` refuses to overwrite local edits without `--force`.
+
+**Plugins.** The parts that work without the rest of the kit (the guard hooks and the agent
+team) are also published as a Claude Code plugin marketplace: `.claude-plugin/marketplace.json`
+plus `plugins/`, generated from the packs by `tools/build-plugins.sh` (the tests fail if they
+drift).
 
 ## Updating without losing local edits
 
