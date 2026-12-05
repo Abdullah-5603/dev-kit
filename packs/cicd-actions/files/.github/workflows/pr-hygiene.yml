@@ -1,0 +1,59 @@
+# {{PROJECT_NAME}} — PR hygiene. Managed by dev-kit (cicd-actions pack).
+#
+# Mirrors the local pre-push hook on the server side, where --no-verify cannot skip it:
+#   1. The branch is <type>/<issue>-<slug> and the issue exists.
+#   2. The PR body links its issue with "Closes #N", so merging closes the issue.
+# Exempt: release/*, hotfix/* (no issue by design) and dependabot/* (bot branches).
+name: PR hygiene
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  hygiene:
+    name: Branch name + issue link
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check branch name and "Closes #"
+        env:
+          # Passed through env, never interpolated into the script: PR text is untrusted input.
+          BRANCH: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$BRANCH" in
+            release/*|hotfix/*|dependabot/*)
+              echo "✅ $BRANCH is exempt from the issue rules"; exit 0 ;;
+          esac
+
+          fail=0
+          issue=$(printf '%s' "$BRANCH" | grep -E '^(feature|fix|docs|refactor|chore|enhancement|test)/[0-9]+-' \
+                  | sed -E 's|^[a-z]+/([0-9]+)-.*|\1|' || true)
+          if [ -z "$issue" ]; then
+            echo "::error::Branch '$BRANCH' does not follow <type>/<issue>-<slug> (types: feature fix docs refactor chore enhancement test)."
+            fail=1
+          elif ! gh api "repos/$REPO/issues/$issue" --silent 2>/dev/null; then
+            echo "::error::Branch '$BRANCH' names issue #$issue, which does not exist in $REPO."
+            fail=1
+          else
+            echo "✅ Branch names issue #$issue"
+          fi
+
+          if printf '%s' "$PR_BODY" | grep -qiE '(^|[^[:alnum:]])closes[[:space:]]+#[0-9]+'; then
+            linked=$(printf '%s' "$PR_BODY" | grep -oiE 'closes[[:space:]]+#[0-9]+' | grep -oE '[0-9]+' | sort -u | tr '\n' ' ')
+            echo "✅ PR closes: #${linked% }"
+            if [ -n "$issue" ] && ! printf ' %s ' "$linked" | grep -q " $issue "; then
+              echo "::warning::The branch names #$issue but the PR body does not close it."
+            fi
+          else
+            echo "::error::The PR body has no 'Closes #<issue>' line. Add it so merging closes the issue and links the PR."
+            fail=1
+          fi
+          exit "$fail"

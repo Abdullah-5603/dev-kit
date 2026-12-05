@@ -1,0 +1,34 @@
+# Dependabot version updates. Installed once by dev-kit (cicd-actions pack); this file belongs
+# to the project. Dependabot PRs use dependabot/* branches, which pr-hygiene.yml exempts.
+# Uncomment the ecosystems the project uses.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # - package-ecosystem: npm
+  #   directory: /
+  #   schedule:
+  #     interval: weekly
+  #   open-pull-requests-limit: 5
+  #   commit-message:
+  #     prefix: "chore"
+  #     prefix-development: "chore"
+  #   groups:
+  #     minor-and-patch:
+  #       update-types: ["minor", "patch"]
+
+  # - package-ecosystem: pip
+  #   directory: /
+  #   schedule:
+  #     interval: weekly
+  #   open-pull-requests-limit: 5
+  #   commit-message:
+  #     prefix: "chore"

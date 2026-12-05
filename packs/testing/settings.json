@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make qa-docs-check)",
+      "Bash(make qa-docs-test)",
+      "Bash(make qa-next-id*)",
+      "Bash(make e2e)",
+      "Bash(node scripts/kit/testing-*)",
+      "Bash(node --test scripts/kit/testing-*)"
+    ]
+  }
+}

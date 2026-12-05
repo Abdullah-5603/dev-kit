@@ -1,0 +1,6 @@
+{
+  "name": "db-safety",
+  "description": "Destructive-database gate for AI agents (Claude Code + Copilot hooks) and the expand-contract migration standard",
+  "requires": ["core"],
+  "seedOnly": []
+}

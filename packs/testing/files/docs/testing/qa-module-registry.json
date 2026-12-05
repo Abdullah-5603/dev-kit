@@ -1,0 +1,12 @@
+{
+  "$comment": "QA module registry — the machine-readable source of truth for which module owns which route, page, E2E spec and .feature file. Checked by `make qa-docs-check` (scripts/kit/testing-qa-docs-check.mjs). This file belongs to the project: dev-kit installs it once and never overwrites it.",
+  "docRoot": "docs/testing/modules",
+  "sources": {
+    "$comment": "Globs (relative to the repo root; `**`, `*`, `?`, `{a,b}`; a leading `!` excludes) naming every file of each kind. Every matched file must be listed in exactly one module's `owns`. Leave a list empty to skip that check. Examples — routes: [\"src/routes/*.ts\"], pages: [\"web/src/pages/**/*.tsx\", \"!**/*.test.tsx\"], specs: [\"tests/e2e/**/*.spec.ts\"], features: [\"docs/testing/features/**/*.feature\"].",
+    "routes": [],
+    "pages": [],
+    "specs": [],
+    "features": []
+  },
+  "modules": []
+}

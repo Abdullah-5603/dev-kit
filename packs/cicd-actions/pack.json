@@ -1,0 +1,6 @@
+{
+  "name": "cicd-actions",
+  "description": "GitHub Actions CI: check/test/e2e via make, secret scan + SAST + dependency audit, PR hygiene, Dependabot",
+  "requires": ["core"],
+  "seedOnly": [".github/actions/setup-project/action.yml", ".github/dependabot.yml"]
+}

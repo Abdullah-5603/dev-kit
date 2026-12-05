@@ -1,0 +1,111 @@
+# {{PROJECT_NAME}} — security scans. Managed by dev-kit (cicd-actions pack).
+#
+#   secrets      gitleaks over the PR's commits (full history on the weekly run)
+#   sast         Semgrep OSS, community rules (`--config auto`); findings fail the job
+#   dependencies npm audit / pip-audit, only for the manifests that exist
+#
+# Repository variables:
+#   UPLOAD_SARIF=true   also upload Semgrep results to GitHub code scanning (needs code scanning
+#                       to be available for the repository — public repos, or a plan that has it)
+#   CI_DISABLED_JOBS    same switch as ci.yml (names here: secrets, sast, dependencies)
+name: Security
+
+on:
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # weekly, Monday 05:17 UTC — catches new advisories with no code change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GITLEAKS_VERSION: "8.21.2" # bump deliberately: https://github.com/gitleaks/gitleaks/releases
+
+jobs:
+  secrets:
+    name: Secret scan (gitleaks)
+    if: ${{ !contains(format(',{0},', vars.CI_DISABLED_JOBS), ',secrets,') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" gitleaks
+      - name: Scan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            log_opts="--no-merges $BASE_SHA..$HEAD_SHA"   # PR: only the commits it adds
+          else
+            log_opts="--all"                               # schedule / manual: whole history
+          fi
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose --exit-code 1 --log-opts="$log_opts" .
+          # False positive? Add a fingerprint to .gitleaksignore (reviewed like code), never disable the job.
+
+  sast:
+    name: SAST (Semgrep OSS)
+    if: ${{ !contains(format(',{0},', vars.CI_DISABLED_JOBS), ',sast,') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # only used when UPLOAD_SARIF=true
+    container:
+      image: semgrep/semgrep # pin a version tag (semgrep/semgrep:<x.y.z>) for reproducible results
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semgrep scan
+        # `--config auto` picks community rules for the languages it finds (it needs Semgrep's
+        # metrics on). For an offline/pinned rule set use e.g. `--config p/default --metrics=off`.
+        # Exit 1 = findings, >= 2 = scan error: both fail the job.
+        run: semgrep scan --config auto --error --sarif-output=semgrep.sarif
+      - name: Upload SARIF to code scanning
+        if: ${{ always() && vars.UPLOAD_SARIF == 'true' && hashFiles('semgrep.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+
+  dependencies:
+    name: Dependency audit
+    if: ${{ !contains(format(',{0},', vars.CI_DISABLED_JOBS), ',dependencies,') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect manifests
+        id: detect
+        run: |
+          npm=false; py=false
+          [ -f package-lock.json ] && npm=true
+          { [ -f requirements.txt ] || [ -f pyproject.toml ]; } && py=true
+          echo "npm=$npm" >> "$GITHUB_OUTPUT"; echo "py=$py" >> "$GITHUB_OUTPUT"
+          if [ "$npm" = false ] && [ "$py" = false ]; then
+            echo "::notice::No package-lock.json, requirements.txt or pyproject.toml — nothing to audit. Add your ecosystem's audit step here."
+          fi
+      - if: steps.detect.outputs.npm == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - if: steps.detect.outputs.npm == 'true'
+        name: npm audit (high and critical)
+        run: npm audit --audit-level=high
+      - if: steps.detect.outputs.py == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: 3.x
+      - if: steps.detect.outputs.py == 'true'
+        name: pip-audit
+        run: |
+          python -m pip install --quiet pip-audit
+          if [ -f requirements.txt ]; then pip-audit -r requirements.txt; else pip-audit .; fi

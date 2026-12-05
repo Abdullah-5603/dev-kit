@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make db-safety-test)",
+      "Bash(node --test scripts/kit/db-safety-*)"
+    ],
+    "deny": [
+      "Bash(dropdb *)",
+      "Bash(npx prisma migrate reset*)",
+      "Bash(prisma migrate reset*)",
+      "Bash(supabase db reset*)",
+      "Bash(redis-cli flushall*)",
+      "Bash(redis-cli FLUSHALL*)",
+      "Bash(redis-cli flushdb*)",
+      "Bash(redis-cli FLUSHDB*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/db-safety-guard.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Checking for destructive database commands"
+          }
+        ]
+      }
+    ]
+  }
+}
