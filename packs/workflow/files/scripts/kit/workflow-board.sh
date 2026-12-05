@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# GraphQL queries are single-quoted on purpose: $vars are GraphQL variables, not shell.
+# shellcheck disable=SC2016
 # workflow-board.sh — the GitHub Project (v2) board that carries the issue lifecycle.
 # Managed by dev-kit (workflow pack); `kit update` replaces this file.
 #
@@ -166,9 +168,11 @@ cmd_setup() {
     [[ "$BOARD" =~ ^[0-9]+$ ]] || die "could not read the new project number from: $created"
     jq --arg n "$BOARD" '.vars.BOARD_NUMBER = $n' "$KIT_JSON" > "$KIT_JSON.tmp" && mv "$KIT_JSON.tmp" "$KIT_JSON"
     echo "✅ Project #$BOARD created; BOARD_NUMBER written to .kit/kit.json (commit it)"
-    gh project link "$BOARD" --owner "$OWNER" --repo "$REPO" >/dev/null 2>&1 \
-      && echo "✅ Project linked to $REPO" \
-      || warn "could not link the project to $REPO — link it in the project's settings if you want it listed there"
+    if gh project link "$BOARD" --owner "$OWNER" --repo "$REPO" >/dev/null 2>&1; then
+      echo "✅ Project linked to $REPO"
+    else
+      warn "could not link the project to $REPO — link it in the project's settings if you want it listed there"
+    fi
   else
     echo "→ Using project #$BOARD of $OWNER"
   fi
@@ -206,16 +210,21 @@ cmd_setup() {
       || die "could not update the Status options — set them by hand, in this order: ${LIFECYCLE[*]}"
   fi
   load_project
-  [[ "$(jq -c 'map(.name)' <<<"$OPTIONS_JSON")" == "$wanted" ]] \
-    && echo "✅ Status field: ${#LIFECYCLE[@]} lifecycle options" \
-    || warn "Status options still differ from the lifecycle — check the project's settings"
+  if [[ "$(jq -c 'map(.name)' <<<"$OPTIONS_JSON")" == "$wanted" ]]; then
+    echo "✅ Status field: ${#LIFECYCLE[@]} lifecycle options"
+  else
+    warn "Status options still differ from the lifecycle — check the project's settings"
+  fi
 
   echo "→ Labels on $REPO"
   local name color desc
   while IFS='|' read -r name color desc; do
     [[ -n "$name" ]] || continue
-    gh label create "$name" --repo "$REPO" --color "$color" --description "$desc" --force >/dev/null \
-      && echo "   ✓ $name" || warn "could not create label $name"
+    if gh label create "$name" --repo "$REPO" --color "$color" --description "$desc" --force >/dev/null; then
+      echo "   ✓ $name"
+    else
+      warn "could not create label $name"
+    fi
   done <<'LABELS'
 type:feature|1D76DB|New functionality
 type:bug|D73A4A|Something is broken
@@ -435,7 +444,7 @@ cmd_sync() {
   local completed_filter='(.reason == null or .reason == "COMPLETED")'
 
   # 1. Closed, not as completed (not planned / duplicate): reported, never moved — a human decides.
-  local human=0 line
+  local human=0
   while IFS=$'\t' read -r num status reason; do
     [[ -n "$num" ]] || continue
     echo "  · #$num ($status) closed as ${reason//_/ } — left alone, needs a human decision"

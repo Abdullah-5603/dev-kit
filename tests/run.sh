@@ -104,6 +104,7 @@ last="${packs[-1]}"
 if "$KIT" add "$last" --project "$d" > "$WORK/add.log" 2>&1; then
   ok "kit add $last"
   for dep in $(jq -r '.requires[]?' "$ROOT/packs/$last/pack.json"); do
+    # shellcheck disable=SC2016 # $p is a jq variable
     check "kit add pulled dependency $dep" jq -e --arg p "$dep" '.packs | index($p)' "$d/.kit/kit.json"
   done
   assert_project "$d" "add"

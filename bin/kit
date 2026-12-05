@@ -186,6 +186,7 @@ apply_packs() { # apply_packs <project> <mode> — (re)install every pack listed
   local proj="$1" mode="$2"
   local lock="$proj/.kit/kit.json"
   local vars; vars="$(jq -c '.vars' "$lock")"
+  local -a packs
   mapfile -t packs < <(jq -r '.packs[]' "$lock")
   local p
   for p in "${packs[@]}"; do
@@ -210,12 +211,12 @@ cmd_list() {
 }
 
 cmd_init() {
-  local dir="" name="" repo="" packs="" board="" branch="main"
+  local dir="" name="" repo="" pack_list="" board="" branch="main"
   while (($#)); do
     case "$1" in
       --name) name="$2"; shift 2 ;;
       --repo) repo="$2"; shift 2 ;;
-      --packs) packs="$2"; shift 2 ;;
+      --packs) pack_list="$2"; shift 2 ;;
       --board) board="$2"; shift 2 ;;
       --branch) branch="$2"; shift 2 ;;
       -*) die "unknown option $1" ;;
@@ -231,7 +232,7 @@ cmd_init() {
   [[ -f "$dir/.kit/kit.json" ]] && die "$dir already has a kit install — use 'kit add' or 'kit update'"
   git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || git -C "$dir" init -q -b "$branch"
 
-  IFS=',' read -r -a requested <<<"$packs"
+  IFS=',' read -r -a requested <<<"$pack_list"
   mapfile -t ordered < <(resolve_packs "${requested[@]}")
 
   local slug; slug="$(tr '[:upper:] ' '[:lower:]-' <<<"$name" | tr -cd 'a-z0-9-')"
@@ -305,8 +306,11 @@ cmd_doctor() {
   local left
   left="$(grep -rIl --exclude-dir=node_modules --exclude-dir=.git -E '\{\{[A-Z_]+\}\}' "$dir" 2>/dev/null || true)"
   if [[ -n "$left" ]]; then warn "unrendered {{PLACEHOLDERS}} in: $left"; ok=1; else info "✅ no unrendered placeholders"; fi
-  [[ "$(git -C "$dir" config core.hooksPath || true)" == ".githooks" ]] \
-    && info "✅ git hooks active" || { warn "git hooks not active (git config core.hooksPath .githooks)"; ok=1; }
+  if [[ "$(git -C "$dir" config core.hooksPath || true)" == ".githooks" ]]; then
+    info "✅ git hooks active"
+  else
+    warn "git hooks not active (git config core.hooksPath .githooks)"; ok=1
+  fi
   info "kit version: $(jq -r .kitVersion "$dir/.kit/kit.json") · packs: $(jq -r '.packs | join(", ")' "$dir/.kit/kit.json")"
   return $ok
 }

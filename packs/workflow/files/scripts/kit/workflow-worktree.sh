@@ -86,6 +86,7 @@ cmd_create() {
 
 # ---------------------------------------------------------------- sync
 newest_pr() { # newest_pr <branch> — JSON {number,state,headRefOid} or null
+  # shellcheck disable=SC2054 # the commas belong to the --json field list
   local args=(pr list --head "$1" --state all --limit 1 --json number,state,headRefOid)
   [[ -n "$REPO" ]] && args+=(--repo "$REPO")
   gh "${args[@]}" | jq -c 'first'
