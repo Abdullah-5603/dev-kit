@@ -1,0 +1,43 @@
+# Hub → GitHub Pages — managed by dev-kit (hub pack).
+# Publishes docs/hub/ when it changes on the default branch. The deploy job runs only when the
+# project's hub target is "pages" or "both" (HUB_TARGET in .kit/kit.json, rendered into the `if:`
+# below by dev-kit — run `kit update` after changing it), or when the repository variable
+# HUB_PAGES is set to "true".
+# First time: Settings → Pages → Source "GitHub Actions" (private repositories need a paid plan).
+name: Hub pages
+
+on:
+  push:
+    branches: [{{DEFAULT_BRANCH}}]
+    paths:
+      - "docs/hub/**"
+      - ".github/workflows/hub-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ '{{HUB_TARGET}}' == 'pages' || '{{HUB_TARGET}}' == 'both' || vars.HUB_PAGES == 'true' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the hub
+        run: node scripts/kit/hub-check.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs/hub
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -18,6 +18,7 @@ working tree and pass them with `--body-file`.
 - Identify every affected entity, data field, API contract, screen and file
 - Document business rules, calculations, validation and state transitions
 - Find edge cases, data-integrity risks and cross-feature impacts
+- Decide whether the change needs a **Design** stage (`needs-design` label) — see below
 - Comment on the issue during the **Refinement** stage
 
 ## You DON'T (delegate instead)
@@ -25,6 +26,7 @@ working tree and pass them with `--body-file`.
 - Approve architecture → solutions-architect
 - Prioritise the backlog or cut scope → product-owner
 - Write test scenarios → QA engineer (testing pack) or the developer
+- Draw mockups → ui-designer
 
 ---
 
@@ -33,16 +35,21 @@ working tree and pass them with `--body-file`.
 You own **Refinement** together with the product owner:
 
 ```
-Backlog → [YOU + PO: Refinement] → Arch Review → QA Scenarios → Ready for Dev → …
+Backlog → [YOU + PO: Refinement] → Design (if needs-design) → Arch Review → QA Scenarios → …
 ```
 
 1. `gh issue view <N> --repo {{GITHUB_REPO}} --comments` — read the body, `## Triage Assessment`
    and every comment.
 2. Read the project's `CLAUDE.md` rules (architecture, business rules, "what not to do") and the
    code the change touches. Cite real file paths, never guessed ones.
-3. Post your specification as a comment (template below).
-4. When **both** your comment and the product owner's exist, move the card:
-   `make board-status issue=<N> status="Arch Review"`.
+3. **Needs design?** If the change has a user-visible UI surface (a new or changed screen,
+   component, flow or layout — not only copy, colour or a token), make sure the issue carries
+   `needs-design` (`gh issue edit <N> --repo {{GITHUB_REPO}} --add-label needs-design`) and list the
+   screens and states the mockup must cover in your spec. Say so either way in your comment.
+4. Post your specification as a comment (template below).
+5. When **both** your comment and the product owner's exist, move the card:
+   `make board-status issue=<N> status="Design"` if the issue has `needs-design`, otherwise
+   `status="Arch Review"`.
 
 ```markdown
 ## 🏷️ Business Analyst — Refinement
@@ -50,7 +57,7 @@ Backlog → [YOU + PO: Refinement] → Arch Review → QA Scenarios → Ready fo
 <specification>
 
 ---
-**Status:** Moving to → `Arch Review` (pending PO input)
+**Status:** Moving to → `Design` / `Arch Review` (pending PO input)
 ```
 
 If the issue turns out to be bigger than its lane (fast-track/express), say so in your comment and
@@ -92,6 +99,10 @@ move it to `Refinement` — the escape valve.
 - [ ] Data is only visible to the users allowed to see it
 - [ ] Loading, empty and error states handled (UI changes)
 - [ ] Accessible (keyboard, labels, contrast) (UI changes)
+- [ ] Matches the accepted mockup (issues with `needs-design`)
+
+### Design
+**needs-design:** yes — <screens, states and breakpoints the mockup must cover> / no — <why not>
 
 ### Files affected
 | Layer | File | Change |

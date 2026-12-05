@@ -1,0 +1,122 @@
+/* Project hub diagram kit — diagram.css (managed by dev-kit, hub pack). Pairs with diagram.js;
+   the spec format is documented at the top of diagram.js. Tokens follow hub.css: light in :root,
+   dark under prefers-color-scheme (unless data-theme="light"), and data-theme="dark". */
+:root {
+  --dg-canvas: #fbfcfd; --dg-dot: #e1e5ea; --dg-frame: #d6dbe2;
+  --dg-card: #ffffff; --dg-card-line: #dfe3e8; --dg-ink: #161b22; --dg-muted: #555f6d;
+  --dg-sh1: rgba(16, 24, 40, .07); --dg-sh2: rgba(16, 24, 40, .07);
+  --dg-edge: #7d8794; --dg-flow: #3546a8; --dg-step: #c2410c; --dg-step-ink: #ffffff;
+  --dg-pill: #ffffff; --dg-pill-line: #d6dbe2;
+  --dg-blue-zone: #eef4ff;   --dg-blue-line: #c3d5f8;   --dg-blue-solid: #2f63d6;   --dg-blue-ink: #2453b8;   --dg-blue-tint: #e2ecff;
+  --dg-green-zone: #ecf7f1;  --dg-green-line: #b9e0cb;  --dg-green-solid: #15824f;  --dg-green-ink: #17784a;  --dg-green-tint: #dcf2e6;
+  --dg-violet-zone: #f4f1ff; --dg-violet-line: #d5cbf6; --dg-violet-solid: #6b4fd2; --dg-violet-ink: #5b3fc4; --dg-violet-tint: #ebe5ff;
+  --dg-amber-zone: #fff7e8;  --dg-amber-line: #f2d7a4;  --dg-amber-solid: #a95f05;  --dg-amber-ink: #9a5400;  --dg-amber-tint: #ffedc9;
+  --dg-rose-zone: #fdf1f4;   --dg-rose-line: #f2c5d0;   --dg-rose-solid: #c13a5c;   --dg-rose-ink: #a82a4a;   --dg-rose-tint: #fde2e9;
+  --dg-teal-zone: #ebf7f8;   --dg-teal-line: #b3dfe4;   --dg-teal-solid: #0f7c91;   --dg-teal-ink: #0b6a7c;   --dg-teal-tint: #d7f0f3;
+  --dg-slate-zone: #f2f4f6;  --dg-slate-line: #d3d9df;  --dg-slate-solid: #56636f;  --dg-slate-ink: #45525e;  --dg-slate-tint: #e6eaee;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --dg-canvas: #14181d; --dg-dot: #232931; --dg-frame: #313843;
+    --dg-card: #1c2128; --dg-card-line: #353c47; --dg-ink: #e8ebef; --dg-muted: #a3acb8;
+    --dg-sh1: rgba(0, 0, 0, .35); --dg-sh2: rgba(0, 0, 0, .35);
+    --dg-edge: #7f8996; --dg-flow: #a9b4ff; --dg-step: #c2410c; --dg-step-ink: #ffffff;
+    --dg-pill: #1c2128; --dg-pill-line: #3a424e;
+    --dg-blue-zone: #151f33;   --dg-blue-line: #2b4170;   --dg-blue-solid: #3f6fd8;   --dg-blue-ink: #93b4ff;   --dg-blue-tint: #1f2f52;
+    --dg-green-zone: #13241d;  --dg-green-line: #275240;  --dg-green-solid: #1e8a5e;  --dg-green-ink: #62d3a3;  --dg-green-tint: #1a3a2d;
+    --dg-violet-zone: #1d1932; --dg-violet-line: #42386c; --dg-violet-solid: #6a50d0; --dg-violet-ink: #b8a8ff; --dg-violet-tint: #2c2550;
+    --dg-amber-zone: #261f12;  --dg-amber-line: #5a4420;  --dg-amber-solid: #a35f08;  --dg-amber-ink: #f4b85a;  --dg-amber-tint: #3d2f15;
+    --dg-rose-zone: #29161c;   --dg-rose-line: #5f2f3c;   --dg-rose-solid: #b83a5a;   --dg-rose-ink: #ffa3b7;   --dg-rose-tint: #42202a;
+    --dg-teal-zone: #112427;   --dg-teal-line: #245259;   --dg-teal-solid: #137c91;   --dg-teal-ink: #72d4e4;   --dg-teal-tint: #173a40;
+    --dg-slate-zone: #1a1f24;  --dg-slate-line: #38424a;  --dg-slate-solid: #56636f;  --dg-slate-ink: #b9c4ce;  --dg-slate-tint: #283037;
+  }
+}
+:root[data-theme="dark"] {
+  --dg-canvas: #14181d; --dg-dot: #232931; --dg-frame: #313843;
+  --dg-card: #1c2128; --dg-card-line: #353c47; --dg-ink: #e8ebef; --dg-muted: #a3acb8;
+  --dg-sh1: rgba(0, 0, 0, .35); --dg-sh2: rgba(0, 0, 0, .35);
+  --dg-edge: #7f8996; --dg-flow: #a9b4ff; --dg-step: #c2410c; --dg-step-ink: #ffffff;
+  --dg-pill: #1c2128; --dg-pill-line: #3a424e;
+  --dg-blue-zone: #151f33;   --dg-blue-line: #2b4170;   --dg-blue-solid: #3f6fd8;   --dg-blue-ink: #93b4ff;   --dg-blue-tint: #1f2f52;
+  --dg-green-zone: #13241d;  --dg-green-line: #275240;  --dg-green-solid: #1e8a5e;  --dg-green-ink: #62d3a3;  --dg-green-tint: #1a3a2d;
+  --dg-violet-zone: #1d1932; --dg-violet-line: #42386c; --dg-violet-solid: #6a50d0; --dg-violet-ink: #b8a8ff; --dg-violet-tint: #2c2550;
+  --dg-amber-zone: #261f12;  --dg-amber-line: #5a4420;  --dg-amber-solid: #a35f08;  --dg-amber-ink: #f4b85a;  --dg-amber-tint: #3d2f15;
+  --dg-rose-zone: #29161c;   --dg-rose-line: #5f2f3c;   --dg-rose-solid: #b83a5a;   --dg-rose-ink: #ffa3b7;   --dg-rose-tint: #42202a;
+  --dg-teal-zone: #112427;   --dg-teal-line: #245259;   --dg-teal-solid: #137c91;   --dg-teal-ink: #72d4e4;   --dg-teal-tint: #173a40;
+  --dg-slate-zone: #1a1f24;  --dg-slate-line: #38424a;  --dg-slate-solid: #56636f;  --dg-slate-ink: #b9c4ce;  --dg-slate-tint: #283037;
+}
+
+/* Tone switch: every element with .dg-tone-<name> exposes --t-* to its subtree */
+.dg-tone-blue   { --t-zone: var(--dg-blue-zone);   --t-line: var(--dg-blue-line);   --t-solid: var(--dg-blue-solid);   --t-ink: var(--dg-blue-ink);   --t-tint: var(--dg-blue-tint); }
+.dg-tone-green  { --t-zone: var(--dg-green-zone);  --t-line: var(--dg-green-line);  --t-solid: var(--dg-green-solid);  --t-ink: var(--dg-green-ink);  --t-tint: var(--dg-green-tint); }
+.dg-tone-violet { --t-zone: var(--dg-violet-zone); --t-line: var(--dg-violet-line); --t-solid: var(--dg-violet-solid); --t-ink: var(--dg-violet-ink); --t-tint: var(--dg-violet-tint); }
+.dg-tone-amber  { --t-zone: var(--dg-amber-zone);  --t-line: var(--dg-amber-line);  --t-solid: var(--dg-amber-solid);  --t-ink: var(--dg-amber-ink);  --t-tint: var(--dg-amber-tint); }
+.dg-tone-rose   { --t-zone: var(--dg-rose-zone);   --t-line: var(--dg-rose-line);   --t-solid: var(--dg-rose-solid);   --t-ink: var(--dg-rose-ink);   --t-tint: var(--dg-rose-tint); }
+.dg-tone-teal   { --t-zone: var(--dg-teal-zone);   --t-line: var(--dg-teal-line);   --t-solid: var(--dg-teal-solid);   --t-ink: var(--dg-teal-ink);   --t-tint: var(--dg-teal-tint); }
+.dg-tone-slate  { --t-zone: var(--dg-slate-zone);  --t-line: var(--dg-slate-line);  --t-solid: var(--dg-slate-solid);  --t-ink: var(--dg-slate-ink);  --t-tint: var(--dg-slate-tint); }
+.dg-tone-neutral { --t-solid: var(--dg-edge); }
+.dg-tone-flow    { --t-solid: var(--dg-flow); }
+
+/* Figure shell */
+figure.diagram { margin: 0; display: grid; gap: 14px; min-width: 0; }
+.dg-frame { overflow-x: auto; border: 1px solid var(--dg-frame); border-radius: 14px; background: var(--dg-canvas); -webkit-overflow-scrolling: touch; }
+.dg-frame:focus-visible { outline: 3px solid var(--focus, #3546a8); outline-offset: 3px; }
+svg.dg { display: block; width: 100%; height: auto; margin: 0 auto; font-family: var(--font-body, system-ui, sans-serif); }
+svg.dg text { font-family: inherit; }
+
+.dg-canvas { fill: var(--dg-canvas); }
+.dg-dot { fill: var(--dg-dot); }
+.dg-sh1 { flood-color: var(--dg-sh1); }
+.dg-sh2 { flood-color: var(--dg-sh2); }
+
+/* Zones (groups and lanes) */
+.dg-zone-box { fill: var(--t-zone); stroke: var(--t-line); stroke-width: 1.25; }
+.dg-zone-inner .dg-zone-box { fill: var(--dg-card); fill-opacity: .55; stroke-dasharray: 6 5; stroke-width: 1.5; }
+.dg-tab-box { fill: var(--t-solid); }
+.dg-tab-text { fill: #fff; font-size: 12.5px; font-weight: 600; letter-spacing: .01em; }
+.dg-icon.dg-tab-icon { stroke: #fff; }
+.dg-zone-inner .dg-tab-box { fill: var(--dg-card); stroke: var(--t-line); stroke-width: 1.25; }
+.dg-zone-inner .dg-tab-text { fill: var(--t-ink); }
+.dg-zone-inner .dg-icon.dg-tab-icon { stroke: var(--t-ink); }
+.dg-zone-note { fill: var(--t-ink); font-size: 11.5px; font-weight: 600; }
+
+/* Nodes */
+.dg-card { fill: var(--dg-card); stroke: var(--dg-card-line); stroke-width: 1; }
+.dg-node-dashed .dg-card { fill-opacity: .6; stroke: var(--dg-muted); stroke-dasharray: 5 4; stroke-opacity: .7; }
+.dg-node-dashed .dg-icon-bg { fill-opacity: .6; }
+.dg-icon-bg { fill: var(--t-tint); }
+.dg-icon { fill: none; stroke: var(--t-ink); stroke-linecap: round; stroke-linejoin: round; }
+.dg-node-title { fill: var(--dg-ink); font-size: 14px; font-weight: 600; }
+.dg-node-sub { fill: var(--dg-muted); font-size: 12px; font-weight: 400; }
+.dg-badge-box { fill: var(--t-tint); stroke: var(--t-line); stroke-width: 1; }
+.dg-badge-text { fill: var(--t-ink); font-size: 10.5px; font-weight: 600; letter-spacing: .02em; }
+
+/* Edges */
+.dg-edge-line { fill: none; stroke: var(--t-solid); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.dg-tone-flow .dg-edge-line { stroke-width: 2.25; }
+.dg-edge-dashed .dg-edge-line { stroke-dasharray: 6 5; stroke-width: 1.6; }
+.dg-arrowhead { fill: var(--t-solid); }
+.dg-pill { fill: var(--dg-pill); stroke: var(--dg-pill-line); stroke-width: 1; }
+.dg-pill-text { fill: var(--dg-ink); font-size: 11.5px; font-weight: 600; }
+.dg-step-ring { fill: var(--dg-canvas); }
+.dg-step-dot { fill: var(--dg-step); }
+.dg-step-num { fill: var(--dg-step-ink); font-size: 11px; font-weight: 700; }
+.dg-step-num-sm { font-size: 8.5px; }
+.dg-note { fill: var(--dg-muted); font-size: 12px; }
+
+/* Legend + steps (HTML, below the frame) */
+.dg-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--muted, #555f6d); }
+.dg-legend li { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.dg-swatch { flex: none; overflow: visible; }
+.dg-caption { display: grid; gap: 8px; }
+.dg-steps-title { font-size: 13px; font-weight: 600; color: var(--muted, #555f6d); text-transform: uppercase; letter-spacing: .04em; }
+.dg-steps { list-style: none; counter-reset: dgstep; margin: 0; padding: 0; display: grid; gap: 10px 28px; font-size: 14px; }
+@media (min-width: 760px) { .dg-steps { grid-template-columns: 1fr 1fr; } }
+.dg-steps li { counter-increment: dgstep; position: relative; padding-left: 34px; max-width: 62ch; margin: 0; }
+.dg-steps li::before {
+  content: counter(dgstep); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--dg-step); color: var(--dg-step-ink); font-size: 12px; font-weight: 700; line-height: 22px; text-align: center;
+}
+.dg-steps strong { font-weight: 600; }
+.dg-error { color: var(--danger, #b42335); font-size: 13px; font-weight: 600; border: 1px solid currentColor; border-radius: 8px; padding: 8px 12px; margin: 0; }
+@media print { .dg-frame { overflow: visible; } svg.dg { min-width: 0 !important; } }

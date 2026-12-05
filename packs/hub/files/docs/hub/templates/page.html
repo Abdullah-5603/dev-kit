@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PAGE_TITLE — {{PROJECT_NAME}} Hub</title>
+<link rel="stylesheet" href="../assets/hub.css">
+<link rel="stylesheet" href="../assets/diagram.css">
+</head>
+<body>
+<!--
+  TEMPLATE — reference page (Product, Workflows, QA, CI/CD, Security, Environment, Integrations).
+  Copy to <tab-folder>/<slug>.html with /hub page <tab> <slug> — <title>; replace PAGE_TITLE, TAB_ID,
+  TAB_NAME, ONE_LINE_PURPOSE. Folders: product · workflows · qa · cicd · security · env · integrations.
+
+  The repo is the source of truth; this page explains it.
+    HUB:SOURCE    — the repo files this page describes, as <code>path</code> items (links are optional:
+                    relative links only work in a checkout, so prefer plain <code> paths).
+    HUB:VERIFIED  — exactly:  Verified against <branch> @ <sha7> · <YYYY-MM-DD>   (re-check after 60 days)
+    HUB:CHANGELOG — one line per change, newest first:  <li><strong>YYYY-MM-DD</strong> · what changed · PR #N</li>
+  If page and source disagree, the source wins and the page is stale: fix the page, re-stamp it.
+  Never write a secret value, a real user's data or customer content on any page.
+
+  Body: <section class="panel"> blocks between the HUB:BODY markers. Diagrams use the kit
+  (<figure class="diagram"> + spec), like System design.
+-->
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="page">
+    <a class="crumb" href="../index.html#TAB_ID">← {{PROJECT_NAME}} Hub · TAB_NAME</a>
+    <h1>PAGE_TITLE</h1>
+    <p class="muted">ONE_LINE_PURPOSE</p>
+    <p class="stamp"><!-- HUB:VERIFIED -->Not verified yet<!-- /HUB:VERIFIED --></p>
+    <p class="small muted">Source of truth: <!-- HUB:SOURCE --><code>PATH</code><!-- /HUB:SOURCE --> — if this page and its source disagree, the source wins.</p>
+    <p class="small muted">Related: <!-- HUB:RELATED -->none<!-- /HUB:RELATED --></p>
+  </header>
+
+<!-- HUB:BODY:START -->
+  <section class="panel" aria-labelledby="s1-h">
+    <h2 id="s1-h">Section heading</h2>
+    <p>Body text.</p>
+  </section>
+<!-- HUB:BODY:END -->
+
+  <section class="panel" aria-labelledby="changes-h">
+    <h2 id="changes-h">Change log</h2>
+    <ol class="log">
+<!-- HUB:CHANGELOG:START -->
+      <li class="empty">No changes yet.</li>
+<!-- HUB:CHANGELOG:END -->
+    </ol>
+  </section>
+</main>
+<script src="../assets/diagram.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make hub-*)",
+      "Bash(node scripts/kit/hub-*)",
+      "Bash(node --test scripts/kit/hub-*)"
+    ]
+  }
+}

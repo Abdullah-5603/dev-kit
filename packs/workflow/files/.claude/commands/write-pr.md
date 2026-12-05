@@ -51,6 +51,11 @@ Closes #<N>
 ## Key decisions
 - <decision — why this over the alternative> (link an ADR if one was written)
 
+## Accepted design
+<when the issue had a Design stage: link to the accepted mockup (hub area page entry, or the UI
+designer's comment with its `Decision:` line) and any deviation with the owner note that approved
+it — otherwise remove this section>
+
 ## Test evidence
 - `make check` — <result>
 - `make test` — <N passed / M failed / K skipped>

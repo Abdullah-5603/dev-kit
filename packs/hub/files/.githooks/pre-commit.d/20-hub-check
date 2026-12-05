@@ -1,0 +1,11 @@
+#!/bin/sh
+# dev-kit hub pack — when a commit touches docs/hub/, the hub must pass `make hub-check`.
+git diff --cached --name-only | grep -q '^docs/hub/' || exit 0
+if ! command -v node >/dev/null 2>&1; then
+  echo "⚠️  node not found — skipped the hub check (run: make hub-check)"
+  exit 0
+fi
+node scripts/kit/hub-check.mjs || {
+  echo "❌ COMMIT BLOCKED: docs/hub/ has problems (above). Rules: .claude/commands/hub.md"
+  exit 1
+}

@@ -18,6 +18,7 @@ As a <persona>, I want <capability> so that <benefit>.
 ## Triage Assessment
 **Understanding:** <!-- 2–3 sentences: what is requested, why, what it touches -->
 **Affected area:** <!-- modules / layers / files -->
+**UI surface (needs-design):** <!-- yes: add the needs-design label — the owner approves a mockup before Arch Review / no: why not -->
 **Lane:** full lifecycle <!-- features are never fast-tracked -->
 **Justification:** <!-- which triage checks decided it -->
 

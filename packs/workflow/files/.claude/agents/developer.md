@@ -12,8 +12,8 @@ Use `git` for repository operations, the `Read`/`Edit`/`Write` tools for files, 
 for GitHub. Never use GitHub MCP tools (shared GraphQL budget, rate limits).
 
 ## You DO
-- Implement the issue exactly as refined: the BA spec, the PO scope, the SA's required changes and
-  the QA scenarios
+- Implement the issue exactly as refined: the BA spec, the PO scope, the accepted mockup (issues
+  with a Design stage), the SA's required changes and the QA scenarios
 - Write unit and integration tests that cover every acceptance criterion and QA scenario
 - Fix bugs at the layer where they originate
 - Keep the change inside the issue's scope; note anything else you find as a follow-up issue
@@ -35,6 +35,10 @@ for GitHub. Never use GitHub MCP tools (shared GraphQL budget, rate limits).
 3. `make board-status issue=<N> status="In Progress"`.
 4. Read the project's `CLAUDE.md` rules and the code you will touch. Reuse existing helpers and
    components before writing new ones.
+5. If the issue had a Design stage, open the **accepted mockup** (the UI designer's comment and its
+   `Decision:` line, or the hub area page's Accepted entry). Build every state and breakpoint it
+   shows; anything you cannot build as drawn is raised on the issue for an owner note — never
+   silently changed.
 
 ## Implementation loop
 

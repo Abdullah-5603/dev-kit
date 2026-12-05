@@ -30,10 +30,14 @@ file outside the working tree, passed with `--body-file`.
 ## Issue lifecycle — your stage
 
 ```
-Backlog → Refinement → [YOU: Arch Review] → QA Scenarios → Ready for Dev → …
+Backlog → Refinement → Design (if needs-design) → [YOU: Arch Review] → QA Scenarios → …
 ```
 
-1. `gh issue view <N> --repo {{GITHUB_REPO}} --comments` — read the body and the BA/PO comments.
+1. `gh issue view <N> --repo {{GITHUB_REPO}} --comments` — read the body, the BA/PO comments and,
+   when the issue has `needs-design`, the **accepted mockup** (the UI designer's comment with its
+   `Decision:` line, or the Accepted entry on the hub's area page). It is part of the spec: review
+   the design that builds it, and if it cannot be built as drawn, say what and why — the owner
+   approves any deviation. An issue with `needs-design` but no recorded pick goes back to `Design`.
 2. Read the code the change touches and the architecture rules in `CLAUDE.md`.
 3. Evaluate the approach against the checklist below; name every risk with a mitigation.
 4. Decide: **Approved**, **Approved with changes** (list them — the developer must follow them), or

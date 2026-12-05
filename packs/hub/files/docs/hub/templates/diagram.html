@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIAGRAM_TITLE — {{PROJECT_NAME}} Hub</title>
+<link rel="stylesheet" href="../assets/hub.css">
+<link rel="stylesheet" href="../assets/diagram.css">
+</head>
+<body>
+<!--
+  TEMPLATE — diagram page (one per idea). Copy to diagrams/<slug>.html with /hub diagram <slug> — <title> — <category>,
+  then replace DIAGRAM_TITLE / DIAGRAM_CATEGORY and the stamp. Categories: Platform · Data · Product flows · User journeys.
+
+  Three parts: HUB:CURRENT (how it works on the default branch today — verified against code and config,
+  not docs) · HUB:PLANNED (approved, not built, each linked to its issue or decision record) ·
+  HUB:CHANGELOG (one text line per change, newest first).
+
+  Draw ONLY with the diagram kit (spec format at the top of ../assets/diagram.js). Never screenshots,
+  exports or other diagram tools — one look across the hub, and the spec is reviewable in a diff.
+
+  HUB:VERIFIED must read exactly:  Verified against <branch> @ <sha7> · <YYYY-MM-DD>
+  (sha7 from `git rev-parse --short HEAD`). Older than 60 days → /hub status flags it for a re-check.
+  Anything you could not confirm goes in the text, never into the diagram as fact.
+
+  Change log line:  <li><strong>YYYY-MM-DD</strong> · what changed · PR #N</li>
+  Planned entry:    <article class="entry" id="p-<issue>-<slug>"><h3>…</h3><div class="meta"><span class="pill planned">Planned</span><span>#issue</span></div><p>…</p><figure class="diagram">…spec…</figure></article>
+-->
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="page">
+    <a class="crumb" href="../index.html#system-design">← {{PROJECT_NAME}} Hub · System design</a>
+    <h1>DIAGRAM_TITLE</h1>
+    <p class="stamp">Category <strong>DIAGRAM_CATEGORY</strong> · <!-- HUB:VERIFIED -->Not verified yet<!-- /HUB:VERIFIED --></p>
+    <p class="small muted">Related designs: <!-- HUB:RELATED -->none<!-- /HUB:RELATED --></p>
+    <nav class="parts" aria-label="Parts of this page">
+      <a href="#current">Current</a><a href="#planned">Planned</a><a href="#changes">Change log</a>
+    </nav>
+  </header>
+
+  <section class="part implemented" id="current" aria-labelledby="current-h">
+    <header><h2 id="current-h">Current</h2><span class="small muted">How it works today</span></header>
+<!-- HUB:CURRENT:START -->
+    <p>One or two sentences: what this diagram shows and what it leaves out.</p>
+    <figure class="diagram">
+      <script type="application/json" class="diagram-spec">
+{
+  "title": "Example: request path",
+  "summary": "A browser calls the web app, which calls the API, which reads and writes the database.",
+  "layout": { "type": "flow", "direction": "LR" },
+  "zones": [ { "id": "server", "label": "Server side", "icon": "cloud", "tone": "green", "contains": ["api", "db"] } ],
+  "nodes": [
+    { "id": "browser", "icon": "browser", "title": "Browser", "subtitle": "the user's device", "tone": "blue" },
+    { "id": "api", "icon": "server", "title": "API", "subtitle": "validates and authorises" },
+    { "id": "db", "icon": "database", "title": "Database", "subtitle": "source of truth" }
+  ],
+  "edges": [
+    { "from": "browser", "to": "api", "step": 1, "label": "HTTPS" },
+    { "from": "api", "to": "db", "step": 2 }
+  ],
+  "legend": [ { "kind": "line", "label": "Request path", "step": true }, { "kind": "zone", "label": "Server side", "tone": "green" } ],
+  "steps": [ { "title": "Request.", "text": "The browser sends the request over HTTPS." }, { "title": "Query.", "text": "The API reads or writes the database." } ]
+}
+      </script>
+    </figure>
+<!-- HUB:CURRENT:END -->
+  </section>
+
+  <section class="part proposed" id="planned" aria-labelledby="planned-h">
+    <header><h2 id="planned-h">Planned</h2><span class="small muted">Approved changes not built yet, each linked to its issue</span></header>
+<!-- HUB:PLANNED:START -->
+    <p class="empty">Nothing planned.</p>
+<!-- HUB:PLANNED:END -->
+  </section>
+
+  <section class="part" id="changes" aria-labelledby="changes-h">
+    <header><h2 id="changes-h">Change log</h2><span class="small muted">Text only, newest first</span></header>
+    <ol class="log">
+<!-- HUB:CHANGELOG:START -->
+      <li class="empty">No changes yet.</li>
+<!-- HUB:CHANGELOG:END -->
+    </ol>
+  </section>
+</main>
+<script src="../assets/diagram.js"></script>
+</body>
+</html>

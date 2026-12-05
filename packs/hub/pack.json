@@ -1,0 +1,6 @@
+{
+  "name": "hub",
+  "description": "One project hub at docs/hub/: a small static site for mockups (Implemented / Accepted / Proposed / Decision log), diagrams (dependency-free kit), workflow and reference pages; published to GitHub Pages, a private claude.ai artifact, or both",
+  "requires": ["workflow"],
+  "seedOnly": ["docs/hub/index.html", "docs/hub/product/overview.html", "docs/hub/designs/guide.html"]
+}

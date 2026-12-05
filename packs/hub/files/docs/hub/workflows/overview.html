@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How work moves — {{PROJECT_NAME}} Hub</title>
+<link rel="stylesheet" href="../assets/hub.css">
+<link rel="stylesheet" href="../assets/diagram.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="page">
+    <a class="crumb" href="../index.html#workflows">← {{PROJECT_NAME}} Hub · Workflows</a>
+    <h1>How work moves</h1>
+    <p class="muted">Every change starts as a GitHub issue and ends as a merged pull request that a human has verified. This page explains the lifecycle installed by dev-kit; the rules themselves are in the instruction files.</p>
+    <p class="stamp"><!-- HUB:VERIFIED -->Not verified yet<!-- /HUB:VERIFIED --></p>
+    <p class="small muted">Source of truth: <!-- HUB:SOURCE --><code>CLAUDE.md</code> · <code>docs/workflow/LIFECYCLE.md</code><!-- /HUB:SOURCE --> — if this page and its source disagree, the source wins.</p>
+    <p class="small muted">Related: <!-- HUB:RELATED --><a href="../designs/guide.html">Design guide</a><!-- /HUB:RELATED --></p>
+  </header>
+
+<!-- HUB:BODY:START -->
+  <section class="panel" aria-labelledby="flow-h">
+    <h2 id="flow-h">The lifecycle</h2>
+    <p>Ten statuses on the project board. Each has one owner, so it is always clear who acts next — a person, or an AI agent playing that role. Agents move a card up to <strong>Manual QA</strong> only; only a human sets <strong>Done</strong>.</p>
+    <figure class="diagram">
+      <script type="application/json" class="diagram-spec">
+{
+  "title": "Issue lifecycle",
+  "summary": "An issue moves from Backlog through Refinement, Design (only for issues labelled needs-design), Arch Review and QA Scenarios, then Ready for Dev, In Progress and QA in Progress, and finally Manual QA and Done, which only a human sets.",
+  "grid": 10, "width": 124, "height": 47, "minWidth": 920,
+  "zones": [
+    { "id": "plan",  "label": "Plan and specify", "icon": "pen",   "tone": "violet", "x": 2,  "y": 4,  "w": 120, "h": 15.5 },
+    { "id": "human", "label": "Human sign-off",   "icon": "users", "tone": "green",  "x": 2,  "y": 27, "w": 44,  "h": 17 },
+    { "id": "build", "label": "Build and check",  "icon": "code",  "tone": "blue",   "x": 50, "y": 27, "w": 72,  "h": 17 }
+  ],
+  "nodes": [
+    { "id": "backlog", "x": 4,   "y": 7.5, "w": 20, "h": 8, "icon": "inbox",  "title": "Backlog",       "subtitle": "/new-issue triages the lane" },
+    { "id": "refine",  "x": 28,  "y": 7.5, "w": 20, "h": 8, "icon": "list",   "title": "Refinement",    "subtitle": "analyst + product owner" },
+    { "id": "design",  "x": 52,  "y": 7.5, "w": 20, "h": 8, "icon": "palette","title": "Design",        "subtitle": "UI designer · owner picks", "badge": { "text": "needs-design", "tone": "amber" } },
+    { "id": "arch",    "x": 76,  "y": 7.5, "w": 20, "h": 8, "icon": "layers", "title": "Arch Review",   "subtitle": "solutions architect" },
+    { "id": "qasc",    "x": 100, "y": 7.5, "w": 20, "h": 8, "icon": "check",  "title": "QA Scenarios",  "subtitle": "every criterion has a scenario" },
+    { "id": "ready",   "x": 100, "y": 32,  "w": 20, "h": 8, "icon": "flag",   "title": "Ready for Dev", "subtitle": "picked up in a worktree" },
+    { "id": "prog",    "x": 76,  "y": 32,  "w": 20, "h": 8, "icon": "terminal", "title": "In Progress", "subtitle": "code + tests, draft PR" },
+    { "id": "qaprog",  "x": 52,  "y": 32,  "w": 20, "h": 8, "icon": "ci",     "title": "QA in Progress","subtitle": "review + CI on the head SHA" },
+    { "id": "manual",  "x": 28,  "y": 32,  "w": 16, "h": 8, "icon": "eye",    "title": "Manual QA",     "subtitle": "a human verifies" },
+    { "id": "done",    "x": 4,   "y": 32,  "w": 16, "h": 8, "icon": "shieldcheck", "title": "Done",     "subtitle": "only a human" }
+  ],
+  "edges": [
+    { "from": "backlog", "to": "refine", "step": 1 },
+    { "from": "refine",  "to": "design", "step": 2 },
+    { "from": "design",  "to": "arch",   "step": 3 },
+    { "from": "arch",    "to": "qasc",   "step": 4 },
+    { "from": "qasc",    "to": "ready",  "step": 5 },
+    { "from": "ready",   "to": "prog",   "step": 6 },
+    { "from": "prog",    "to": "qaprog", "step": 7 },
+    { "from": "qaprog",  "to": "manual", "step": 8, "label": "merged" },
+    { "from": "manual",  "to": "done",   "step": 9 },
+    { "from": "refine",  "to": "arch",   "fromSide": "bottom", "toSide": "bottom", "style": "dashed", "label": "no needs-design label" },
+    { "from": "arch",    "to": "refine", "fromSide": "top", "toSide": "top", "style": "dashed", "label": "needs revision" }
+  ],
+  "legend": [
+    { "kind": "line", "label": "Main path (numbered)", "step": true },
+    { "kind": "line", "label": "Skip or send back", "style": "dashed" },
+    { "kind": "zone", "label": "Agents plan", "tone": "violet" },
+    { "kind": "zone", "label": "Agents build, CI checks", "tone": "blue" },
+    { "kind": "zone", "label": "Humans only", "tone": "green" }
+  ],
+  "stepsTitle": "What happens at each step",
+  "steps": [
+    { "title": "Triage.", "text": "/new-issue writes a Triage Assessment and puts the card at its lane's start status." },
+    { "title": "Refinement.", "text": "The analyst writes the spec; the product owner sets stories, priority and scope." },
+    { "title": "Design.", "text": "Only for needs-design issues: the UI designer proposes options in the hub and the owner picks one with /hub decide." },
+    { "title": "Arch Review.", "text": "The architect approves the approach (or sends it back) and writes a decision record when it is significant." },
+    { "title": "QA Scenarios.", "text": "Every acceptance criterion and edge case gets a scenario before code starts." },
+    { "title": "Ready for Dev.", "text": "A developer starts it in its own worktree on <type>/<issue>-<slug>." },
+    { "title": "In Progress.", "text": "Code and tests; a draft pull request that says Closes #<issue>." },
+    { "title": "QA in Progress.", "text": "Review threads answered and every check green on the pull request's head commit, then merge." },
+    { "title": "Manual QA → Done.", "text": "A human verifies the merged change and sets Done." }
+  ]
+}
+      </script>
+    </figure>
+  </section>
+
+  <section class="panel" aria-labelledby="lanes-h">
+    <h2 id="lanes-h">Where an issue starts — lanes</h2>
+    <p>Triage records the lane in the issue body. <strong>Full lifecycle is the default</strong>; a lighter lane must be justified against the criteria in the instruction files, never assumed. Any agent may send a fast-track or express issue back to Refinement when it turns out bigger.</p>
+    <figure class="diagram">
+      <script type="application/json" class="diagram-spec">
+{
+  "title": "Lanes: the status a new issue starts at",
+  "summary": "Triage sends a new issue to Refinement (full lifecycle), to Design (fast-track layout tweak, one mockup, then QA Scenarios), to QA Scenarios (fast-track) or to Ready for Dev (express).",
+  "layout": { "type": "flow", "direction": "LR", "nodeW": 26, "nodeH": 8, "gapX": 12, "gapY": 2.5 },
+  "zones": [ { "id": "start", "label": "Start status", "icon": "flag", "tone": "slate", "contains": ["full", "ftd", "ft", "ex"] } ],
+  "nodes": [
+    { "id": "triage", "icon": "inbox",   "title": "/new-issue", "subtitle": "Triage Assessment + lane", "tone": "amber" },
+    { "id": "full",   "icon": "list",    "title": "Refinement",    "subtitle": "full lifecycle — the default", "tone": "violet" },
+    { "id": "ftd",    "icon": "palette", "title": "Design",        "subtitle": "fast-track layout tweak · one mockup", "tone": "violet" },
+    { "id": "ft",     "icon": "check",   "title": "QA Scenarios",  "subtitle": "fast-track: small, clear, one module", "tone": "violet", "rank": 1 },
+    { "id": "ex",     "icon": "flag",    "title": "Ready for Dev", "subtitle": "express: docs, tooling — nothing runtime", "tone": "blue" }
+  ],
+  "edges": [
+    { "from": "triage", "to": "full" },
+    { "from": "triage", "to": "ftd" },
+    { "from": "triage", "to": "ft" },
+    { "from": "triage", "to": "ex" },
+    { "from": "ftd", "to": "ft", "style": "dashed" }
+  ]
+}
+      </script>
+    </figure>
+  </section>
+
+  <section class="panel" aria-labelledby="design-h">
+    <h2 id="design-h">The Design stage</h2>
+    <ul>
+      <li><strong>Only for issues labelled <code>needs-design</code></strong> — a change with a user-visible UI surface. Without the label the card goes from Refinement straight to Arch Review. Copy-, colour- or token-only fixes and the express lane never get Design.</li>
+      <li>The UI designer agent proposes <strong>two or three options</strong> for a full-lifecycle issue, or <strong>one mockup</strong> for a fast-track layout tweak, on the area's page in the <a href="../index.html#designs">Designs</a> tab (<code>/hub propose</code>).</li>
+      <li>The card waits in Design until the owner picks. <code>/hub decide</code> records the pick: the option moves to Accepted, the losing options are deleted, one Decision log line remains.</li>
+      <li><strong>The accepted mockup is part of the spec.</strong> Architect, QA, developer and code review check the build against it; a deviation needs an owner note on the issue. After merge, <code>/hub ship</code> moves it to Implemented.</li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="gates-h">
+    <h2 id="gates-h">Gates</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Gate</th><th scope="col">Checked by</th></tr></thead>
+        <tbody>
+          <tr><td>No work without an issue; branch <code>&lt;type&gt;/&lt;issue&gt;-&lt;slug&gt;</code></td><td>pre-push hook</td></tr>
+          <tr><td>No commits on <code>{{DEFAULT_BRANCH}}</code></td><td>pre-commit hook</td></tr>
+          <tr><td>The owner has picked a design (needs-design issues)</td><td>the card stays in Design until <code>/hub decide</code></td></tr>
+          <tr><td>Tests cover every acceptance criterion</td><td><code>/code-review</code></td></tr>
+          <tr><td>Every review thread answered; every check green on the head commit</td><td><code>/ship-issue</code></td></tr>
+          <tr><td><code>## Operator actions</code> filled in (or <code>None</code>)</td><td>pull request template, <code>/write-pr</code>, <code>/code-review</code></td></tr>
+          <tr><td>The hub is consistent (markers, rows, stamps, specs)</td><td><code>make hub-check</code> (pre-commit hook when <code>docs/hub/</code> changes)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<!-- HUB:BODY:END -->
+
+  <section class="panel" aria-labelledby="changes-h">
+    <h2 id="changes-h">Change log</h2>
+    <ol class="log">
+<!-- HUB:CHANGELOG:START -->
+      <li class="empty">No changes yet.</li>
+<!-- HUB:CHANGELOG:END -->
+    </ol>
+  </section>
+</main>
+<script src="../assets/diagram.js"></script>
+</body>
+</html>
