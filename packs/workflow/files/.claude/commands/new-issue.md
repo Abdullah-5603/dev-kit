@@ -22,17 +22,18 @@ Create a GitHub issue for {{PROJECT_NAME}} based on: $ARGUMENTS
    gh issue create --repo {{GITHUB_REPO}} --title "<title>" --body-file <file> \
      --label "type:<type>" --label "priority:<critical|high|medium|low>" \
      --label "size:<S|M|L|XL>" --label "lane:<full|fast-track|express>" \
-     [--label security] [--label breaking-change] [--milestone "<milestone>"]
+     [--label needs-design] [--label security] [--label breaking-change] [--milestone "<milestone>"]
    ```
    Labels are created by `make board-setup`; if one is missing, run it (or `gh label create`).
 7. **Board card at the lane's start status** (adds the issue to the board if needed):
    ```bash
-   make board-status issue=<N> status="Refinement"     # full lifecycle
-   make board-status issue=<N> status="QA Scenarios"   # fast-track
+   make board-status issue=<N> status="Refinement"     # full lifecycle (Design follows Refinement if needs-design)
+   make board-status issue=<N> status="Design"         # fast-track with needs-design (layout tweak)
+   make board-status issue=<N> status="QA Scenarios"   # fast-track otherwise
    make board-status issue=<N> status="Ready for Dev"  # express
    ```
    If the project has no board yet (`make board-status` says so), report it and suggest `make board-setup`.
-8. **Report:** issue URL, lane and why, labels, milestone, and the branch to use when work starts:
+8. **Report:** issue URL, lane and why, whether it needs design and why, labels, milestone, and the branch to use when work starts:
    `make worktree name=<N>-<slug> [type=fix|chore|docs]` → `<type>/<N>-<slug>`.
 
 ---
@@ -49,9 +50,19 @@ Create a GitHub issue for {{PROJECT_NAME}} based on: $ARGUMENTS
    start without asking questions? No → **full**.
 4. Does it change runtime behaviour? Yes → **fast-track**. No (docs, CI/tooling, agent commands) → **express**.
 
+Then decide **`needs-design`** (the Design stage, where the UI designer drafts mockups and the owner
+picks one before architecture or development):
+
+- **Full lifecycle with a user-visible UI surface** (a new or changed screen, component, flow or
+  layout) → `needs-design`. Unsure? Leave it off and say so — the BA/PO add it in Refinement if needed.
+- **Fast-track that alters layout, structure or interaction** → `needs-design`, and the card starts
+  at `Design` (one mockup) instead of `QA Scenarios`.
+- **Copy-, colour- or token-only fixes, no UI surface, and the express lane** → never.
+
 | Lane | Stages | Start status |
 |---|---|---|
-| Full | Refinement (BA + PO) → Arch Review (SA) → QA Scenarios → Ready for Dev → … | `Refinement` |
+| Full | Refinement (BA + PO) → [Design, if `needs-design`] → Arch Review (SA) → QA Scenarios → Ready for Dev → … | `Refinement` |
+| Fast-track, `needs-design` | Design (one mockup) → QA Scenarios → Ready for Dev → … | `Design` |
 | Fast-track | QA Scenarios → Ready for Dev → … (no BA/PO/SA) | `QA Scenarios` |
 | Express | Ready for Dev → … (no agent stages, no QA) | `Ready for Dev` |
 
@@ -76,6 +87,7 @@ As a <persona>, I want <capability> so that <benefit>.
 ## Triage Assessment
 **Understanding:** <2–3 sentences — what is requested, why, what it touches>
 **Affected area:** <modules / layers / files>
+**UI surface (needs-design):** yes — <screen/flow> / no — <why not>
 **Lane:** full lifecycle / fast-track / express
 **Justification:** <which triage checks decided it>
 
@@ -119,6 +131,7 @@ As a <persona>, I want <capability> so that <benefit>.
 ## Triage Assessment
 **Understanding:** <what is broken, impact, what the fix touches>
 **Root cause analysis:** <confirmed cause or best hypothesis — fast-track needs this to be clear>
+**UI surface (needs-design):** yes — the fix alters layout/structure/interaction / no — copy, colour, token or no UI
 **Lane:** full lifecycle / fast-track / express
 **Justification:** <which triage checks decided it>
 
@@ -153,6 +166,7 @@ As a <persona>, I want <capability> so that <benefit>.
 | Priority | `priority:critical` (blocks the milestone), `priority:high`, `priority:medium`, `priority:low` |
 | Size | `size:S` (< 2 h), `size:M` (2–6 h), `size:L` (6–16 h), `size:XL` (split it first) |
 | Lane | `lane:full`, `lane:fast-track`, `lane:express` |
+| Design | `needs-design` (UI surface: a mockup the owner approves — see *Lane triage*) |
 | Flags | `security` (auth, permissions, data exposure), `breaking-change` (changes a contract) |
 
 ## Rules

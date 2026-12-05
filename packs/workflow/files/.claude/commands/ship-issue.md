@@ -34,6 +34,7 @@ one stopped. Advance between lifecycle stages without asking — stop only at th
 | PR `OPEN` | Phase 4 (a re-run after `--stop-before-ci` lands here: step 1 finds the posted review, step 3 finds no unanswered threads, so it falls through to Phase 5). Reuse the worktree; if it is missing, `git worktree add ../{{PROJECT_SLUG}}-<N>-<slug> <branch>` and run `scripts/kit/worktree-post-create.sh` if the project has one |
 | Branch/worktree but no PR | Phase 2 step 4 (verify, then continue) — never create a second worktree |
 | Nothing, status ≥ `Ready for Dev` (or express lane) | Phase 2 |
+| Nothing, status `Design` | Phase 1, Design row — pick recorded → move on; else proposal posted → **stop** (waiting on the owner); else run the UI designer |
 | Nothing, earlier status | Phase 1 |
 
 ### Phase 1 — Lifecycle refinement (skip stages the lane/status has passed)
@@ -42,12 +43,15 @@ agent posts its agent-format comment and moves the card.
 
 | Current status | Lane | Run next |
 |---|---|---|
-| Backlog / Refinement | full | **business-analyst** → **product-owner** → card to `Arch Review` |
-| Arch Review | full | **solutions-architect** → `QA Scenarios` |
-| QA Scenarios | full / fast-track | **QA engineer** when the testing pack is installed (scenarios + QA module doc); otherwise the **developer** writes the test scenarios as an issue comment (Given/When/Then, one per acceptance criterion and edge case) → `Ready for Dev` |
+| Backlog / Refinement | full | **business-analyst** → **product-owner** → card to `Design` if the issue has `needs-design`, else `Arch Review` |
+| Design | full / fast-track (`needs-design`) | Owner's pick already recorded (`/hub decide` on the area page, or a `Decision:` line in the `## 🏷️ UI Designer — Design` comment that is not `pending`) → `make board-status issue=<N> status="Arch Review" decided=1` (full) or `status="QA Scenarios" decided=1` (fast-track). The owner replied with a pick that is not recorded yet → **ui-designer** records it (its step 4), then move as above. Proposal posted, no pick → **stop: Design waiting on owner pick**. No proposal yet → **ui-designer** (2–3 options full, one mockup fast-track) → **stop: Design waiting on owner pick** |
+| Arch Review | full | **solutions-architect** (checks the design against the accepted mockup, if any) → `QA Scenarios` |
+| QA Scenarios | full / fast-track | **QA engineer** when the testing pack is installed (scenarios + QA module doc); otherwise the **developer** writes the test scenarios as an issue comment (Given/When/Then, one per acceptance criterion and edge case, plus the accepted mockup's states when there is one) → `Ready for Dev` |
 
 Express skips this phase. If an agent bounces the issue back to `Refinement`, follow it and rerun
 from the top. Gate on the **comment** (stage completed, no unresolved blocker), not only on the column.
+**Design is an owner gate:** never record a pick on the owner's behalf, never move the card out of
+`Design` without one; a re-run of `/ship-issue <N>` after the owner picks continues from here.
 
 ### Phase 2 — Implement
 1. `make worktree name=<N>-<slug> [type=fix|chore|docs|refactor]`; confirm the worktree base equals
@@ -55,7 +59,10 @@ from the top. Gate on the **comment** (stage completed, no unresolved blocker), 
 2. `make board-status issue=<N> status="In Progress"`.
 3. Dispatch **one** `developer` agent (or the stack pack's specialised developer; if the change spans
    layers, one after the other in the same worktree). Give it the issue number, the worktree path, a
-   summary of every refinement/architecture/QA comment, and the scenarios to cover. End the prompt with:
+   summary of every refinement/architecture/QA comment, the scenarios to cover and — when the issue
+   had a Design stage — the **accepted mockup** (its link and `Decision:` line, or the hub area page's
+   Accepted entry), stating that it is part of the spec and any deviation needs an owner note on the
+   issue. End the prompt with:
    > Implement with unit + integration tests covering every scenario; when the testing pack is
    > installed, write/extend the end-to-end spec and update the QA module doc. List any operator step.
    > Run `make check` and `make test`. Commit with conventional messages. **Do not push, do not open
@@ -93,6 +100,8 @@ from the top. Gate on the **comment** (stage completed, no unresolved blocker), 
    gh api repos/{{GITHUB_REPO}}/pulls/<PR>/reviews --method POST --input <scratch>/review.json
    ```
    Only lines inside the diff may carry inline comments (others make the call fail with 422) — put the rest in `body`.
+   When the issue had a Design stage, the review checks the UI against the **accepted mockup**
+   (layout, states, breakpoints, accessibility); a deviation without an owner note is a HIGH finding.
 3. Collect every unresolved thread, including human and bot ones:
    ```bash
    gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
@@ -154,7 +163,10 @@ from the top. Gate on the **comment** (stage completed, no unresolved blocker), 
 4. `make worktree-sync` (dry run) → confirm this worktree is listed as removable →
    `make worktree-sync-apply`. If it is reported dirty or unpushed, stop and report — never
    force-remove. **In Batch mode: once per wave.**
-5. Report (do not do) any follow-up: operator steps from `## Operator actions`, follow-up issues.
+5. **Hub** (when the hub pack is installed): if the issue had a design entry, or the change alters
+   what a hub page shows, run `/hub ship <area> — <title> — #<PR>` (Accepted → Implemented, matching
+   what was built). Skip silently otherwise.
+6. Report (do not do) any follow-up: operator steps from `## Operator actions`, follow-up issues.
 
 ---
 
@@ -181,6 +193,8 @@ PR's green run, so the orchestrator runs a **two-stage pipeline**:
 ---
 
 ## Stop conditions (stop, report, wait for the user)
+- **Design waiting on owner pick:** the issue is in `Design` with a proposal and no recorded pick.
+  Report the options and the recommendation; a later `/ship-issue <N>` resumes once the owner picks.
 - A lifecycle agent records an **owner decision needed** (scope, pricing, product sign-off, an ADR
   choice it cannot make), or the solutions architect marks the design as needing revision twice.
 - The issue needs a **new third-party provider**, or an operator action that must happen **before**
@@ -197,6 +211,7 @@ PR's green run, so the orchestrator runs a **two-stage pipeline**:
 | Phase | Result |
 |---|---|
 | Lifecycle | <stages run, agents, final status> |
+| Design | <accepted option + link, "waiting on owner pick", or "n/a (no needs-design)"> |
 | Branch / worktree | `<branch>` · `../{{PROJECT_SLUG}}-<N>-<slug>` (removed: yes/no) |
 | PR | #<PR> — <merged at SHA / open> |
 | Review | <rounds>, <findings fixed>/<findings answered> |
@@ -212,7 +227,8 @@ PR's green run, so the orchestrator runs a **two-stage pipeline**:
 - `gh` / `git` CLI only — never GitHub MCP tools. `--body-file` / `--input` for every comment,
   review and PR body.
 - Never merge without every CI check green on the exact PR head SHA (or, with no CI, the local
-  evidence comment at that SHA); never `--admin`; never move a card to `Done`.
+  evidence comment at that SHA); never `--admin`; never move a card to `Done`, and never out of
+  `Design` before the owner's pick is recorded.
 - Never cancel or re-run CI runs you did not start, and never kill another session's processes.
 - Verify agent work yourself; resume stalled agents with explicit numbered steps.
 - Report faithfully: a skipped phase, a flake retry, or a pre-existing red check is stated in the report.

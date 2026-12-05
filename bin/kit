@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# dev-kit — install workflow, testing, CI/CD, release and design packs into a project.
+# dev-kit — install workflow, testing, CI/CD, release and hub packs into a project.
 #
 #   kit list                                   list available packs
 #   kit init <dir> --name <Name> --repo <owner/repo> [--packs a,b] [--board <n>] [--branch main]
+#                  [--hub pages|artifact|both|none]   where the hub pack publishes (default: pages)
 #   kit add <pack>[,<pack>...]   [--project <dir>]   add packs to an installed project
 #   kit update                   [--project <dir>]   pull newer pack files, keep local edits
 #   kit doctor                   [--project <dir>]   check prerequisites and project health
@@ -211,13 +212,14 @@ cmd_list() {
 }
 
 cmd_init() {
-  local dir="" name="" repo="" pack_list="" board="" branch="main"
+  local dir="" name="" repo="" pack_list="" board="" branch="main" hub="pages"
   while (($#)); do
     case "$1" in
       --name) name="$2"; shift 2 ;;
       --repo) repo="$2"; shift 2 ;;
       --packs) pack_list="$2"; shift 2 ;;
       --board) board="$2"; shift 2 ;;
+      --hub) hub="$2"; shift 2 ;;
       --branch) branch="$2"; shift 2 ;;
       -*) die "unknown option $1" ;;
       *) dir="$1"; shift ;;
@@ -227,6 +229,7 @@ cmd_init() {
   [[ -n "$name" ]] || die "--name is required"
   [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--repo must look like owner/repo"
   [[ -z "$board" || "$board" =~ ^[0-9]+$ ]] || die "--board must be a GitHub Project number"
+  [[ "$hub" =~ ^(pages|artifact|both|none)$ ]] || die "--hub must be pages, artifact, both or none"
 
   mkdir -p "$dir"; dir="$(cd "$dir" && pwd)"
   [[ -f "$dir/.kit/kit.json" ]] && die "$dir already has a kit install — use 'kit add' or 'kit update'"
@@ -237,14 +240,15 @@ cmd_init() {
 
   local slug; slug="$(tr '[:upper:] ' '[:lower:]-' <<<"$name" | tr -cd 'a-z0-9-')"
   mkdir -p "$dir/.kit"
-  jq -n --arg name "$name" --arg slug "$slug" --arg repo "$repo" --arg board "$board" \
+  jq -n --arg name "$name" --arg slug "$slug" --arg repo "$repo" --arg board "$board" --arg hub "$hub" \
         --arg branch "$branch" --arg kv "$KIT_VERSION" \
         --argjson packs "$(printf '%s\n' "${ordered[@]}" | jq -R . | jq -s .)" '{
       kitVersion: $kv, packs: $packs,
       vars: {
         PROJECT_NAME: $name, PROJECT_SLUG: $slug,
         GITHUB_REPO: $repo, GITHUB_OWNER: ($repo | split("/")[0]), GITHUB_REPO_NAME: ($repo | split("/")[1]),
-        DEFAULT_BRANCH: $branch, BOARD_NUMBER: $board, KIT_VERSION: $kv
+        DEFAULT_BRANCH: $branch, BOARD_NUMBER: $board, KIT_VERSION: $kv,
+        HUB_TARGET: $hub, HUB_ARTIFACT_SLUG: ""
       },
       files: {}
     }' > "$dir/.kit/kit.json"
@@ -325,7 +329,7 @@ main() {
     update) cmd_update "$@" ;;
     doctor) cmd_doctor "$@" ;;
     version|--version) echo "$KIT_VERSION" ;;
-    help|-h|--help) sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    help|-h|--help) sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) die "unknown command '$cmd' (try: kit help)" ;;
   esac
 }

@@ -12,7 +12,7 @@ made generic, so every new project starts with the same discipline on day one.
 ```bash
 git clone https://github.com/joresa/dev-kit ~/dev-kit
 ~/dev-kit/bin/kit init my-app --name "My App" --repo me/my-app \
-  --packs workflow,testing,db-safety,cicd-actions,release,design
+  --packs workflow,testing,db-safety,cicd-actions,release,hub
 cd my-app && make help
 ```
 
@@ -21,8 +21,11 @@ cd my-app && make help
 ```mermaid
 flowchart LR
   A[Backlog] --> B[Refinement<br/><sub>Business Analyst + Product Owner</sub>]
-  B --> C[Arch Review<br/><sub>Solutions Architect · ADRs</sub>]
+  B -- needs-design --> J[Design<br/><sub>UI Designer · owner picks a mockup</sub>]
+  B -- no UI surface --> C[Arch Review<br/><sub>Solutions Architect · ADRs</sub>]
+  J --> C
   C --> D[QA Scenarios<br/><sub>QA Engineer · Gherkin</sub>]
+  J -. fast-track layout tweak .-> D
   D --> E[Ready for Dev]
   E --> F[In Progress<br/><sub>Developer · worktree · tests</sub>]
   F --> G[QA in Progress<br/><sub>review on the PR · CI green on head SHA · E2E</sub>]
@@ -33,14 +36,23 @@ flowchart LR
 | Pack | What it adds |
 |---|---|
 | **core** (always) | One set of AI instructions for Claude Code, GitHub Copilot and other agents (`CLAUDE.md` = `.github/copilot-instructions.md` = `AGENTS.md`, sync enforced); git hooks (no commits to `main`, issue-numbered branches); the `make check \| test \| e2e` contract |
-| **workflow** | The issue lifecycle above with three lanes (full, fast-track, express); agent roles (Business Analyst, Product Owner, Solutions Architect, Developer); `/new-issue`, `/ship-issue` (issue → merged PR, end to end), `/code-review`, `/security-review`, `/write-pr`, `/dev-summary`, `/sprint-plan`; GitHub Project board setup and sync; one-worktree-per-issue tooling |
+| **workflow** | The issue lifecycle above with three lanes (full, fast-track, express) and an owner-gated Design stage for UI work; agent roles (Business Analyst, Product Owner, UI Designer, Solutions Architect, Developer); `/new-issue`, `/ship-issue` (issue → merged PR, end to end), `/code-review`, `/security-review`, `/write-pr`, `/dev-summary`, `/sprint-plan`; GitHub Project board setup and sync; one-worktree-per-issue tooling |
 | **testing** | QA Engineer agent, `/write-gherkin`, `/write-e2e`; per-module QA docs with append-only scenario IDs; a checker that keeps docs, Gherkin and E2E specs in step; the E2E gate before QA |
 | **db-safety** | A Claude Code / Copilot hook that blocks destructive database commands across common stacks; the expand-contract migration protocol and review checklist |
 | **cicd-actions** | GitHub Actions for check/test/e2e, secret scanning, SAST and dependency audits, PR hygiene, Dependabot |
 | **release** | SemVer release strategy and runbook, `/pre-release-audit` (10 dimensions, GO/NO-GO), `/release`, an operator-steps ledger, hotfix and rollback rules |
-| **design** | Design guide with WCAG 2.1 AA as the floor; per-area design pages (Implemented, Accepted, Proposed, Decision log); `/design` to propose, decide and ship |
+| **hub** | One hub per project in `docs/hub/`, a static site with tabs: Product, Designs, System design, Workflows, QA, CI/CD, Security, Environment and Integrations. Design pages have four parts (Implemented, Accepted, Proposed, Decision log), and the losing options are deleted once you pick one. Diagrams use a dependency-free diagram kit and are stamped as verified against a commit. `/hub` proposes, decides, ships and publishes, to GitHub Pages, a private claude.ai artifact or both (`kit init --hub …`). Includes the design guide, with WCAG 2.1 AA as the minimum |
 
 Run `bin/kit list` for the current set.
+
+### The hub
+
+Every project gets one hub: the lifecycle, designs waiting for your decision, diagrams verified
+against the code, and reference pages, all in one place, reviewed in PRs like code.
+
+| Workflows tab | Designs tab |
+|---|---|
+| ![Workflows page of a generated hub](docs/images/hub-workflows.png) | ![Designs tab of a generated hub](docs/images/hub-designs.png) |
 
 ## Principles
 

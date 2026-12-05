@@ -20,17 +20,17 @@ worktree-sync: ## List worktrees whose PR merged and tree is clean — removable
 worktree-sync-apply: ## Remove merged, clean worktrees and their local branches
 	@$(WF_WORKTREE) sync --apply
 
-board-setup: ## Create/verify the GitHub Project board, its 9 lifecycle statuses and the labels [force=1]
+board-setup: ## Create/verify the GitHub Project board, its 10 lifecycle statuses and the labels [force=1]
 	@$(WF_BOARD) setup $(if $(force),--force,)
 
-board-status: ## Show an issue's card status (issue=<N>), or move it (issue=<N> status="<Status>")
-	@if [ -z "$(issue)" ]; then echo 'usage: make board-status issue=<N> [status="QA Scenarios"]'; exit 1; fi
-	@if [ -z "$(status)" ]; then $(WF_BOARD) status "$(issue)"; else $(WF_BOARD) set-status "$(issue)" "$(status)"; fi
+board-status: ## Show an issue's card status (issue=<N>), or move it (issue=<N> status="<Status>" [decided=1 to leave Design])
+	@if [ -z "$(issue)" ]; then echo 'usage: make board-status issue=<N> [status="QA Scenarios"] [decided=1]'; exit 1; fi
+	@if [ -z "$(status)" ]; then $(WF_BOARD) status "$(issue)"; else $(WF_BOARD) set-status "$(issue)" "$(status)" $(if $(decided),--decided,); fi
 
 board-sync: ## List closed issues whose card is not Manual QA/Done, and parents whose children are done (dry run)
 	@$(WF_BOARD) sync
 
-board-sync-apply: ## Move those cards to Manual QA (never Done)
+board-sync-apply: ## Move those cards to Manual QA (never Done; never out of Design)
 	@$(WF_BOARD) sync --apply
 
 cleanup: ## Run every housekeeping dry run (worktree-sync, board-sync, …)

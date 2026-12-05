@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design guide — {{PROJECT_NAME}} Hub</title>
+<link rel="stylesheet" href="../assets/hub.css">
+</head>
+<body>
+<!-- Seeded by dev-kit (hub pack); owned by the project from now on. Fill in the token tables once
+     (or point them at the theme file that holds the real values — the code wins when the two
+     disagree). The checklists apply to every mockup and every UI change. -->
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="page">
+    <a class="crumb" href="../index.html#designs">← {{PROJECT_NAME}} Hub · Designs</a>
+    <h1>Design guide</h1>
+    <p class="muted">How {{PROJECT_NAME}} looks and behaves. Read it before proposing a mockup; every mockup and every UI change meets its checklists.</p>
+    <p class="stamp"><!-- HUB:VERIFIED -->Not verified yet<!-- /HUB:VERIFIED --></p>
+    <p class="small muted">Source of truth: <!-- HUB:SOURCE --><code>the theme / design-token file in the repo (to fill in)</code><!-- /HUB:SOURCE --> — if this page and the code disagree, the code wins.</p>
+    <nav class="parts" aria-label="Parts of this page">
+      <a href="#principles">Principles</a><a href="#tokens">Tokens</a><a href="#components">Components</a><a href="#mockups">Mockup checklist</a><a href="#a11y">Accessibility</a>
+    </nav>
+  </header>
+
+<!-- HUB:BODY:START -->
+  <section class="panel" id="principles" aria-labelledby="principles-h">
+    <h2 id="principles-h">1. Principles</h2>
+    <ol>
+      <li><strong>Clarity over decoration.</strong> Every element earns its place; one primary action per view.</li>
+      <li><strong>Consistency.</strong> Reuse existing components and tokens before inventing new ones. A new component is a design decision and gets a Decision log line.</li>
+      <li><strong>Accessible by default.</strong> WCAG 2.1 AA is the floor, not a polish step (<a href="#a11y">§5</a>).</li>
+      <li><strong>Every state is designed.</strong> Empty, loading, error and success are part of the design, not afterthoughts (<a href="#components">§3</a>).</li>
+      <li><strong>Works everywhere.</strong> Narrow screens, 200 % zoom, keyboard only, light and dark themes.</li>
+      <li><strong>Honest UI.</strong> Labels say what happens; destructive actions say what is lost and ask first.</li>
+    </ol>
+  </section>
+
+  <section class="panel" id="tokens" aria-labelledby="tokens-h">
+    <h2 id="tokens-h">2. Tokens</h2>
+    <p>Name tokens by role (<code>color.text.muted</code>), not by value (<code>gray-500</code>). Components use tokens only — no raw values in component code.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Category</th><th scope="col">Tokens to define</th><th scope="col">Values / source</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Color</th><td>background, surface, surface-raised, border, text (default, muted, inverse), primary (+hover, +active), success, warning, danger, info, focus-ring — each for light <strong>and</strong> dark</td><td class="muted">to fill in — link or table</td></tr>
+          <tr><th scope="row">Typography</th><td>font families; scale (xs → 3xl) with size / line-height / weight; heading levels h1–h4; numeric/tabular style</td><td class="muted">to fill in</td></tr>
+          <tr><th scope="row">Spacing</th><td>base unit and scale (e.g. 4 px: 1, 2, 3, 4, 6, 8, 12, 16)</td><td class="muted">to fill in</td></tr>
+          <tr><th scope="row">Radius</th><td>none, sm, md, lg, full</td><td class="muted">to fill in</td></tr>
+          <tr><th scope="row">Elevation</th><td>levels 0–3 (shadow or border), and which layers use them (card, menu, dialog, toast)</td><td class="muted">to fill in</td></tr>
+          <tr><th scope="row">Motion</th><td>durations (fast / base / slow), easings, and the reduced-motion rule</td><td class="muted">to fill in</td></tr>
+          <tr><th scope="row">Breakpoints</th><td>names and widths; the layout at each</td><td class="muted">to fill in</td></tr>
+          <tr><th scope="row">Z-layers</th><td>base, sticky, dropdown, dialog, toast — one ordered list, no ad-hoc values</td><td class="muted">to fill in</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">Colour rows can show a sample: <code>&lt;span class="swatch" style="background:#…"&gt;&lt;/span&gt;</code> followed by the token name, value and its contrast ratio against the background it is used on.</p>
+  </section>
+
+  <section class="panel" id="components" aria-labelledby="components-h">
+    <h2 id="components-h">3. Component checklist</h2>
+    <p>Every new or changed component covers:</p>
+    <ul class="checklist">
+      <li><strong>States:</strong> default · hover · focus-visible · active/pressed · disabled · loading · empty · error (and selected / checked / expanded where they apply).</li>
+      <li><strong>Content extremes:</strong> long text (wraps, or truncates with the full value reachable), missing data, one item, many items.</li>
+      <li><strong>Themes:</strong> light and dark both meet contrast (<a href="#a11y">§5</a>).</li>
+      <li><strong>Responsive:</strong> usable from the smallest supported width to wide screens; touch targets at least 24 × 24 CSS px (44 × 44 recommended).</li>
+      <li><strong>Keyboard and screen reader:</strong> reachable, operable, announced correctly (<a href="#a11y">§5</a>).</li>
+      <li><strong>Reuse:</strong> built from existing tokens and components; any new variant is named and documented here.</li>
+    </ul>
+  </section>
+
+  <section class="panel" id="mockups" aria-labelledby="mockups-h">
+    <h2 id="mockups-h">4. Mockup checklist</h2>
+    <p>Before a mockup goes under <strong>Proposed</strong> on a design page:</p>
+    <ul class="checklist">
+      <li>Linked to its issue; states the problem and who it is for.</li>
+      <li>Uses the tokens and components above; anything new is called out.</li>
+      <li>Shows the empty, loading and error states, not just the happy path.</li>
+      <li>Shows narrow and wide layouts (and dark mode if the product has it).</li>
+      <li>Copy is real, not lorem ipsum; destructive actions are explicit. Sample data is clearly fictional — never real user data.</li>
+      <li>Accessibility notes: focus order, labels for icon-only controls, contrast of new colours.</li>
+      <li>Options are labelled <strong>Option A / B / C</strong>, each with its trade-off in one line. Full lifecycle: two or three options. A small layout tweak: one mockup.</li>
+      <li>Self-contained: inline HTML/CSS/SVG inside the entry's <code>.mock</code>, or a <code>data:</code> image. No remote images, fonts or scripts — the hub must open offline and as a published copy.</li>
+    </ul>
+  </section>
+
+  <section class="panel" id="a11y" aria-labelledby="a11y-h">
+    <h2 id="a11y-h">5. Accessibility — WCAG 2.1 AA (the floor)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Area</th><th scope="col">Rule</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Contrast</th><td>Text 4.5 : 1; large text (≥ 24 px, or ≥ 18.66 px bold) and UI components/graphics 3 : 1 — in every theme. Never convey state by colour alone (add text, icon or pattern).</td></tr>
+          <tr><th scope="row">Focus</th><td>Every focusable element has a clearly visible focus indicator. <strong>Never remove focus indicators</strong> (<code>outline: none</code> without a visible replacement is a defect). Focus order follows reading order.</td></tr>
+          <tr><th scope="row">Keyboard</th><td>Everything works with the keyboard only: Tab / Shift+Tab to move, Enter / Space to activate, Escape closes dialogs and popovers, arrow keys inside composite widgets. No keyboard traps except the intended dialog focus trap.</td></tr>
+          <tr><th scope="row">Semantics</th><td>Native elements first: <code>&lt;button&gt;</code> for actions, <code>&lt;a href&gt;</code> for navigation, <code>&lt;input&gt;</code>/<code>&lt;select&gt;</code> for input, real tables for tabular data. <strong>Never use a <code>div</code> or <code>span</code> as a button.</strong> One <code>h1</code> per page; headings in order; landmarks (<code>header</code>, <code>nav</code>, <code>main</code>, <code>footer</code>).</td></tr>
+          <tr><th scope="row">Forms</th><td>Every control has a visible label or accessible name; required fields marked visually and programmatically; errors are specific, next to the field, and announced (<code>role="alert"</code> / <code>aria-live</code>).</td></tr>
+          <tr><th scope="row">Dialogs</th><td>Focus moves into the dialog, is trapped while open, Escape closes it, focus returns to the trigger.</td></tr>
+          <tr><th scope="row">Images and icons</th><td>Informative images have meaningful <code>alt</code>; decorative ones <code>alt=""</code>; icon-only buttons have an accessible name.</td></tr>
+          <tr><th scope="row">Motion</th><td>Respect <code>prefers-reduced-motion</code>; nothing flashes more than 3 times per second; no auto-playing motion without a pause control.</td></tr>
+          <tr><th scope="row">Zoom and reflow</th><td>Usable at 200 % zoom and at 320 CSS px width without horizontal scrolling for text.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>How to verify</strong> (state each in the pull request): automated scan (e.g. axe) with no unresolved critical/serious issue · keyboard-only walkthrough of the changed flow · screen-reader smoke test · contrast check of new colours · 200 % zoom check.</p>
+  </section>
+<!-- HUB:BODY:END -->
+
+  <section class="panel" aria-labelledby="changes-h">
+    <h2 id="changes-h">Change log</h2>
+    <ol class="log">
+<!-- HUB:CHANGELOG:START -->
+      <li class="empty">No changes yet.</li>
+<!-- HUB:CHANGELOG:END -->
+    </ol>
+  </section>
+</main>
+</body>
+</html>

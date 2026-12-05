@@ -1,6 +1,0 @@
-{
-  "name": "design",
-  "description": "Design records in the repo: per-area pages (Implemented / Accepted / Proposed / Decision log), design guide with WCAG 2.1 AA floor, diagrams as code",
-  "requires": ["workflow"],
-  "seedOnly": ["docs/design/decisions/README.md"]
-}

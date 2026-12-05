@@ -30,7 +30,9 @@ Read `CLAUDE.md` — especially the project section (architecture, business rule
 and the rules of every installed pack. **A violation of an explicit project rule is at least HIGH**;
 a violation of a rule marked as a hard constraint is CRITICAL. Also read the issue
 (`gh issue view <N> --repo {{GITHUB_REPO}} --comments`, number from the branch name) to check the
-diff against its acceptance criteria and the architect's required changes.
+diff against its acceptance criteria, the architect's required changes and — when the issue had a
+Design stage (`needs-design`) — the **accepted mockup** (the `Decision:` line of the
+`## 🏷️ UI Designer — Design` comment, or the Accepted entry on the hub's area page).
 
 ### 4. Run every check below, then write the report
 
@@ -62,6 +64,9 @@ diff against its acceptance criteria and the architect's required changes.
 - **H6 Input validation** missing at a boundary (API, CLI, queue, file import).
 - **H7 Accessibility** (UI changes): non-semantic interactive elements, removed focus indicators,
   missing labels/alt text, colour as the only signal.
+- **H10 Accepted design** (issues with a Design stage): the UI deviates from the accepted mockup —
+  layout, a missing state (hover, focus, disabled, loading, empty, error), a breakpoint, dark mode —
+  without an owner note on the issue approving the deviation.
 - **H8 Contracts & config:** breaking API change without approval; new env var without
   `.env.example`; a secret in client-side config; operator step missing from `## Operator actions`.
 - **H9 QA docs** (when the testing pack is installed): a scenario changed without its QA module doc.

@@ -6,7 +6,9 @@
 #
 #   workflow-board.sh setup [--force]                  create/verify the board, Status options, labels
 #   workflow-board.sh status <issue>                   print the issue's current board status
-#   workflow-board.sh set-status <issue> "<Status>"    move the card (adds the issue to the board if needed)
+#   workflow-board.sh set-status <issue> "<Status>" [--decided]
+#                                                      move the card (adds the issue to the board if needed);
+#                                                      --decided is required to move a card OUT of Design
 #   workflow-board.sh sync [--apply]                   closed issues → Manual QA; parents follow children
 #
 # Config comes from .kit/kit.json at run time (.vars.GITHUB_REPO, .vars.GITHUB_OWNER,
@@ -16,19 +18,22 @@
 #
 # Rules this script enforces:
 #   - It never sets `Done` on its own: only a human does (`set-status <n> Done --human`).
+#   - `Design` is an owner gate: a card moves INTO it freely, but OUT of it only with `--decided`,
+#     i.e. after the owner's pick is recorded on the issue. `sync` never moves a card out of Design.
 #   - `sync` moves closed-as-completed issues to `Manual QA` and only REPORTS issues closed as
 #     not planned / duplicate — "Manual QA" would claim there is something to verify.
 #   - A parent (GitHub sub-issues or `- [ ] #N` task-list lines in its body; nothing else) moves to
 #     `Manual QA` once every child is closed as completed or already at Manual QA / Done.
-#   - `sync` is a dry run unless --apply is given.
+#   - `sync` is a dry run unless --apply is given. Cards in `Design` are reported, never moved.
 #
 # Needs: gh (authenticated, with the `project` scope: gh auth refresh -s project), jq, git.
 set -euo pipefail
 
-LIFECYCLE=("Backlog" "Refinement" "Arch Review" "QA Scenarios" "Ready for Dev" "In Progress" "QA in Progress" "Manual QA" "Done")
+LIFECYCLE=("Backlog" "Refinement" "Design" "Arch Review" "QA Scenarios" "Ready for Dev" "In Progress" "QA in Progress" "Manual QA" "Done")
 LIFECYCLE_DESC=(
   "Captured, not yet triaged into work"
   "Business analyst + product owner write the spec and stories"
+  "UI designer proposes mockups (needs-design); waits for the owner's pick"
   "Solutions architect reviews the design"
   "Test scenarios written for every acceptance criterion"
   "Refined and approved; a developer can start"
@@ -37,14 +42,15 @@ LIFECYCLE_DESC=(
   "Merged; a human verifies the change"
   "Verified by a human (only a human sets this)"
 )
-LIFECYCLE_COLOR=(GRAY PURPLE PURPLE PINK BLUE YELLOW ORANGE GREEN GREEN)
+LIFECYCLE_COLOR=(GRAY PURPLE RED PURPLE PINK BLUE YELLOW ORANGE GREEN GREEN)
 TARGET_STATUS="Manual QA"
+GATE_STATUS="Design"   # owner gate: never left without --decided, never touched by sync
 
 die()  { printf '❌ %s\n' "$*" >&2; exit 1; }
 warn() { printf '⚠️  %s\n' "$*" >&2; }
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' is required but not installed"; }
 
-usage() { sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 need jq; need git; need gh
 
@@ -100,7 +106,7 @@ query($owner: String!, $number: Int!) {
         items(first: 1) { totalCount }
         field(name: "Status") {
           __typename
-          ... on ProjectV2SingleSelectField { id options { id name } }
+          ... on ProjectV2SingleSelectField { id options { id name color description } }
         }
       }
     }
@@ -155,6 +161,33 @@ lifecycle_options_json() {
   done | jq -s -c .
 }
 
+# Does the API accept `id` on a single-select option input? If so, passing the existing ids back
+# keeps those options (and every card's value) while new options are added. Checked by
+# introspection, never assumed.
+option_ids_supported() {
+  local out
+  out="$(gql 'query { __type(name: "ProjectV2SingleSelectFieldOptionInput") { inputFields { name } } }')" || return 1
+  jq -e '(.data.__type.inputFields // []) | map(.name) | index("id") != null' >/dev/null <<<"$out"
+}
+
+# The lifecycle options with every existing option's id, name, colour and description kept as-is.
+merged_options_json() {
+  local i
+  for i in "${!LIFECYCLE[@]}"; do
+    jq -n -c --arg n "${LIFECYCLE[$i]}" --arg d "${LIFECYCLE_DESC[$i]}" --arg c "${LIFECYCLE_COLOR[$i]}" \
+      --argjson cur "$OPTIONS_JSON" '
+      ($cur | map(select(.name == $n)) | first) as $o
+      | if $o == null then {name: $n, description: $d, color: $c}
+        else {id: $o.id, name: $o.name, description: ($o.description // ""), color: ($o.color // $c)} end'
+  done | jq -s -c .
+}
+
+M_UPDATE_OPTIONS='mutation($f: ID!, $opts: [ProjectV2SingleSelectFieldOptionInput!]!) {
+  updateProjectV2Field(input: {fieldId: $f, singleSelectOptions: $opts}) {
+    projectV2Field { ... on ProjectV2SingleSelectField { id } }
+  }
+}'
+
 cmd_setup() {
   local force=0
   [[ "${1:-}" == "--force" ]] && force=1
@@ -183,7 +216,7 @@ cmd_setup() {
   current="$(jq -c 'map(.name)' <<<"$OPTIONS_JSON")"
 
   if [[ -z "$STATUS_FIELD_ID" ]]; then
-    echo "→ Creating the Status field with the 9 lifecycle options"
+    echo "→ Creating the Status field with the ${#LIFECYCLE[@]} lifecycle options"
     gql 'mutation($p: ID!, $opts: [ProjectV2SingleSelectFieldOptionInput!]!) {
            createProjectV2Field(input: {projectId: $p, dataType: SINGLE_SELECT, name: "Status", singleSelectOptions: $opts}) {
              projectV2Field { ... on ProjectV2SingleSelectField { id } }
@@ -193,21 +226,44 @@ cmd_setup() {
   elif [[ "$current" == "$wanted" ]]; then
     echo "✅ Status options match the lifecycle"
   else
-    local items; items="$(jq -r '.items.totalCount' <<<"$PROJECT_JSON")"
+    local items missing additive
+    items="$(jq -r '.items.totalCount' <<<"$PROJECT_JSON")"
+    missing="$(jq -n -r --argjson c "$current" --argjson w "$wanted" '$w - $c | join(", ")')"
+    # Additive = every existing option is a lifecycle option, already in lifecycle order; only
+    # some are missing (e.g. a board created before the Design stage existed).
+    additive="$(jq -n -r --argjson c "$current" --argjson w "$wanted" \
+      '(($c - $w) | length == 0) and ([$w[] | select(. as $x | $c | index($x))] == $c)')"
     echo "Status options are:    $(jq -r 'join(" · ")' <<<"$current")"
     echo "Lifecycle needs:       $(jq -r 'join(" · ")' <<<"$wanted")"
     if [[ "$items" != 0 && $force -eq 0 ]]; then
-      warn "the board already has $items item(s); replacing the Status options can clear their status."
-      warn "Edit the options by hand in the project's Status field settings, or re-run: make board-setup force=1"
-      exit 1
+      if [[ "$additive" == "true" ]] && option_ids_supported; then
+        echo "→ Adding the missing option(s) ($missing), passing every existing option id back so cards keep their status"
+        local before; before="$(jq -c 'map({(.name): .id}) | add // {}' <<<"$OPTIONS_JSON")"
+        gql "$M_UPDATE_OPTIONS" "$(jq -n --arg f "$STATUS_FIELD_ID" --argjson o "$(merged_options_json)" '{f: $f, opts: $o}')" >/dev/null \
+          || die "could not add $missing — add it by hand in the project's Status field settings, in lifecycle order: ${LIFECYCLE[*]}"
+        load_project
+        local changed
+        changed="$(jq -r --argjson b "$before" '[.[] | select($b[.name] != null and $b[.name] != .id) | .name] | join(", ")' <<<"$OPTIONS_JSON")"
+        if [[ -n "$changed" ]]; then
+          warn "the API re-created option(s) $changed — cards that had them may have lost their status; check the board"
+        else
+          echo "✅ Existing option ids preserved"
+        fi
+      else
+        warn "the board already has $items item(s); replacing the Status options can clear their status."
+        if [[ "$additive" == "true" ]]; then
+          warn "Only $missing is missing. Add it by hand in the project's Status field settings (the web UI"
+          warn "adds an option without touching existing cards), in lifecycle order: ${LIFECYCLE[*]}"
+        else
+          warn "Edit the options by hand in the project's Status field settings, or re-run: make board-setup force=1"
+        fi
+        exit 1
+      fi
+    else
+      echo "→ Replacing the Status options with the ${#LIFECYCLE[@]} lifecycle options"
+      gql "$M_UPDATE_OPTIONS" "$(jq -n --arg f "$STATUS_FIELD_ID" --argjson o "$(lifecycle_options_json)" '{f: $f, opts: $o}')" >/dev/null \
+        || die "could not update the Status options — set them by hand, in this order: ${LIFECYCLE[*]}"
     fi
-    echo "→ Replacing the Status options with the 9 lifecycle options"
-    gql 'mutation($f: ID!, $opts: [ProjectV2SingleSelectFieldOptionInput!]!) {
-           updateProjectV2Field(input: {fieldId: $f, singleSelectOptions: $opts}) {
-             projectV2Field { ... on ProjectV2SingleSelectField { id } }
-           }
-         }' "$(jq -n --arg f "$STATUS_FIELD_ID" --argjson o "$(lifecycle_options_json)" '{f: $f, opts: $o}')" >/dev/null \
-      || die "could not update the Status options — set them by hand, in this order: ${LIFECYCLE[*]}"
   fi
   load_project
   if [[ "$(jq -c 'map(.name)' <<<"$OPTIONS_JSON")" == "$wanted" ]]; then
@@ -242,6 +298,7 @@ size:XL|E99695|Over 16 hours: split into sub-issues
 lane:full|5319E7|Full lifecycle (default)
 lane:fast-track|FEF2C0|Fast-track: starts at QA Scenarios
 lane:express|EDEDED|Express: no runtime change, starts at Ready for Dev
+needs-design|D876E3|UI surface: a mockup the owner approves before Arch Review / QA Scenarios
 security|B60205|Touches auth, permissions or data exposure
 breaking-change|D93F0B|Changes an existing contract
 LABELS
@@ -292,8 +349,15 @@ cmd_status() {
 }
 
 cmd_set_status() {
-  local n="${1:-}" status="${2:-}" human="${3:-}"
-  [[ "$n" =~ ^[0-9]+$ && -n "$status" ]] || die "usage: workflow-board.sh set-status <issue> \"<Status>\""
+  local n="${1:-}" status="${2:-}" human="" decided=0 flag
+  [[ "$n" =~ ^[0-9]+$ && -n "$status" ]] || die "usage: workflow-board.sh set-status <issue> \"<Status>\" [--decided]"
+  for flag in "${@:3}"; do
+    case "$flag" in
+      --human)   human="--human" ;;
+      --decided) decided=1 ;;
+      *) die "unknown flag '$flag' (allowed: --decided, --human)" ;;
+    esac
+  done
   is_lifecycle_status "$status" || die "'$status' is not a lifecycle status (${LIFECYCLE[*]})"
   if [[ "$status" == "Done" && "$human" != "--human" ]]; then
     die "Only a human sets Done. If you are that human: workflow-board.sh set-status $n Done --human"
@@ -310,6 +374,9 @@ cmd_set_status() {
       "$(jq -n --arg p "$PROJECT_ID" --arg c "$(jq -r '.issueId' <<<"$card")" '{p: $p, c: $c}')" \
       | jq -r '.data.addProjectV2ItemById.item.id')" || die "could not add #$n to board #$BOARD"
     old="(added to board)"
+  fi
+  if [[ "$old" == "$GATE_STATUS" && "$status" != "$GATE_STATUS" && $decided -eq 0 ]]; then
+    die "#$n is in $GATE_STATUS — an owner gate. Move it out only after the owner's pick is recorded on the issue, then: make board-status issue=$n status=\"$status\" decided=1"
   fi
   set_item_status "$item" "$option" || die "could not set #$n to $status"
   echo "✅ #$n: $old → $status"
@@ -442,21 +509,30 @@ cmd_sync() {
 
   local terminal_filter='(.status == "Manual QA" or .status == "Done")'
   local completed_filter='(.reason == null or .reason == "COMPLETED")'
+  # Cards in the Design gate are never moved automatically — only after the owner's pick.
+  local gate_filter="(.status == \"$GATE_STATUS\")"
+  local human=0
+  while IFS=$'\t' read -r num state; do
+    [[ -n "$num" ]] || continue
+    echo "  · #$num ($GATE_STATUS, ${state,,}) — owner gate, left alone; moves only after the owner's pick"
+    human=$((human + 1))
+  done < <(jq -r "map(select($gate_filter and (.state == \"CLOSED\" or (.children | length > 0))))
+                  | sort_by(.number)[] | [.number, .state] | @tsv" "$TMP/items.json")
+  jq -c "map(select($gate_filter | not))" "$TMP/items.json" > "$TMP/items.movable.json"
 
   # 1. Closed, not as completed (not planned / duplicate): reported, never moved — a human decides.
-  local human=0
   while IFS=$'\t' read -r num status reason; do
     [[ -n "$num" ]] || continue
     echo "  · #$num ($status) closed as ${reason//_/ } — left alone, needs a human decision"
     human=$((human + 1))
   done < <(jq -r "map(select(.state == \"CLOSED\" and ($terminal_filter | not) and ($completed_filter | not)))
-                  | sort_by(.number)[] | [.number, .status, .reason] | @tsv" "$TMP/items.json")
+                  | sort_by(.number)[] | [.number, .status, .reason] | @tsv" "$TMP/items.movable.json")
 
   # 2. Closed as completed, card not at Manual QA / Done → move.
   : > "$TMP/moves.tsv"
   jq -r "map(select(.state == \"CLOSED\" and ($terminal_filter | not) and $completed_filter))
          | sort_by(.number)[] | [.id, .number, .status, \"closed as completed\"] | @tsv" \
-    "$TMP/items.json" >> "$TMP/moves.tsv"
+    "$TMP/items.movable.json" >> "$TMP/moves.tsv"
 
   # 3. Open parents whose children are all done → move; otherwise report what they wait on.
   local id num status truncated children child verdict
@@ -485,7 +561,7 @@ cmd_sync() {
     fi
   done < <(jq -r "map(select(.state == \"OPEN\" and ($terminal_filter | not) and (.children | length > 0)))
                   | sort_by(.number)[] | [.id, .number, .status, .truncated, (.children | join(\" \"))] | @tsv" \
-             "$TMP/items.json")
+             "$TMP/items.movable.json")
 
   local moves; moves="$(grep -c . "$TMP/moves.tsv" || true)"
   [[ "$moves" == 0 ]] && echo "  ✓ no stale cards"
@@ -505,7 +581,7 @@ cmd_sync() {
 
   echo ""
   local tail=""
-  ((human)) && tail=" $human card(s) involve an issue closed as not planned/duplicate and need a human decision."
+  ((human)) && tail=" $human card(s) need a human decision (closed as not planned/duplicate, or waiting in $GATE_STATUS)."
   if [[ $apply == 1 ]]; then
     local fail_note=""
     ((failed)) && fail_note=", $failed failure(s)"

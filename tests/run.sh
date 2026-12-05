@@ -110,6 +110,14 @@ if "$KIT" add "$last" --project "$d" > "$WORK/add.log" 2>&1; then
   assert_project "$d" "add"
 else bad "kit add $last"; cat "$WORK/add.log"; fi
 
+echo "▶ init options"
+d="$WORK/hubopt"
+if "$KIT" init "$d" --name "Hub Opt" --repo test-owner/hub-opt --hub artifact > /dev/null 2>&1; then
+  check "--hub artifact recorded" test "$(jq -r .vars.HUB_TARGET "$d/.kit/kit.json")" = artifact
+else bad "init --hub artifact"; fi
+rejects_bad_hub() { ! "$KIT" init "$WORK/hubbad" --name X --repo a/b --hub ftp; }
+check "--hub rejects unknown targets" rejects_bad_hub
+
 echo "▶ privacy scan"
 scan_paths=("$ROOT/packs" "$ROOT/docs" "$ROOT/README.md" "$ROOT/bin")
 emails="$(grep -rnoIE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "${scan_paths[@]}" \

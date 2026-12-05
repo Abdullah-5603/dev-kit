@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AREA_NAME — {{PROJECT_NAME}} Hub</title>
+<link rel="stylesheet" href="../assets/hub.css">
+<link rel="stylesheet" href="../assets/diagram.css">
+</head>
+<body>
+<!--
+  TEMPLATE — design page (one per app area). Copy to designs/<area-id>.html with /hub design <area-id>,
+  then replace AREA_NAME / AREA_ID / YYYY-MM-DD. Never pre-create an empty page; never two pages per area.
+
+  Four parts, always present, always in this order, each between its markers:
+    HUB:IMPLEMENTED  what is live now — matches what was actually built (issue + PR)
+    HUB:ACCEPTED     owner-approved, not built yet (issue)
+    HUB:PROPOSED     options waiting for the owner's decision (Option A / B / C)
+    HUB:DECISIONS    one text line per decision, newest first — NO mockups (.mock, img, svg) here
+
+  Entry format (Implemented / Accepted / Proposed) — id is e-<issue>-<slug>:
+    <article class="entry" id="e-42-empty-state">
+      <h3>Option A · Guided empty state</h3>
+      <div class="meta"><span class="pill proposed">Proposed</span><span>#42</span><span>PR —</span><span>2026-01-31</span></div>
+      <p>One or two sentences: what this is and what the reviewer should judge.</p>
+      <div class="mock"> …inline HTML/CSS/SVG mockup, or a data: image — never a remote URL… </div>
+    </article>
+  Pill classes: implemented · accepted · proposed. PR is "PR #N" once a PR exists, "PR —" before.
+
+  Decision log line (inside HUB:DECISIONS):
+    <li><strong>2026-01-31</strong> · Empty state · picked <a href="#e-42-empty-state">Guided empty state</a> · dropped: blank table, video tour — too much for a first visit (#42) · decided by the owner</li>
+
+  When an option is picked: it moves to Accepted (pill accepted), every losing option is DELETED
+  (markup and images), one log line is added. When its PR merges: Accepted → Implemented.
+  Update this page's row in ../index.html (HUB:DESIGNS) and HUB:WAITING in the same change.
+-->
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="page">
+    <a class="crumb" href="../index.html#designs">← {{PROJECT_NAME}} Hub · Designs</a>
+    <h1>AREA_NAME</h1>
+    <p class="small muted">Area id <code>AREA_ID</code> · Last updated <!-- HUB:UPDATED -->YYYY-MM-DD<!-- /HUB:UPDATED --></p>
+    <p class="small muted">Related diagrams: <!-- HUB:RELATED -->none<!-- /HUB:RELATED --></p>
+    <nav class="parts" aria-label="Parts of this page">
+      <a href="#implemented">Implemented</a><a href="#accepted">Accepted</a><a href="#proposed">Proposed</a><a href="#decisions">Decision log</a>
+    </nav>
+  </header>
+
+  <section class="part implemented" id="implemented" aria-labelledby="implemented-h">
+    <header><h2 id="implemented-h">Implemented</h2><span class="small muted">What is live now</span></header>
+<!-- HUB:IMPLEMENTED:START -->
+    <p class="empty">Nothing yet.</p>
+<!-- HUB:IMPLEMENTED:END -->
+  </section>
+
+  <section class="part accepted" id="accepted" aria-labelledby="accepted-h">
+    <header><h2 id="accepted-h">Accepted</h2><span class="small muted">Approved by the owner, not built yet</span></header>
+<!-- HUB:ACCEPTED:START -->
+    <p class="empty">Nothing yet.</p>
+<!-- HUB:ACCEPTED:END -->
+  </section>
+
+  <section class="part proposed" id="proposed" aria-labelledby="proposed-h">
+    <header><h2 id="proposed-h">Proposed</h2><span class="small muted">Waiting for the owner's decision</span></header>
+<!-- HUB:PROPOSED:START -->
+    <p class="empty">Nothing yet.</p>
+<!-- HUB:PROPOSED:END -->
+  </section>
+
+  <section class="part" id="decisions" aria-labelledby="decisions-h">
+    <header><h2 id="decisions-h">Decision log</h2><span class="small muted">Text only, newest first. Options that lost are deleted, not kept.</span></header>
+    <ol class="log">
+<!-- HUB:DECISIONS:START -->
+      <li class="empty">No decisions yet.</li>
+<!-- HUB:DECISIONS:END -->
+    </ol>
+  </section>
+</main>
+<script src="../assets/diagram.js"></script>
+</body>
+</html>

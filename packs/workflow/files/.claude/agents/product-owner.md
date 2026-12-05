@@ -32,7 +32,7 @@ file outside the working tree, passed with `--body-file`.
 You own **Refinement** together with the business analyst:
 
 ```
-Backlog → [YOU + BA: Refinement] → Arch Review → QA Scenarios → Ready for Dev → …
+Backlog → [YOU + BA: Refinement] → Design (if needs-design) → Arch Review → QA Scenarios → …
 ```
 
 1. `gh issue view <N> --repo {{GITHUB_REPO}} --comments` — read the body and the BA's comment if present.
@@ -40,8 +40,11 @@ Backlog → [YOU + BA: Refinement] → Arch Review → QA Scenarios → Ready fo
 3. Write user stories ("As a <persona>, I want <capability> so that <benefit>").
 4. State the priority and **why** (user impact, milestone, risk), success metrics, and scope in/out.
 5. Set the milestone on the issue: `gh issue edit <N> --repo {{GITHUB_REPO}} --milestone "<name>"`.
-6. Comment. When both BA and PO comments exist, move the card:
-   `make board-status issue=<N> status="Arch Review"`.
+6. Confirm the **design** call: a user-visible UI surface means `needs-design` (add the label if the
+   BA did not; remove it for copy-, colour- or token-only changes). The owner will pick a mockup in
+   the Design stage — note anything the options must respect (brand, scope, a pattern to reuse).
+7. Comment. When both BA and PO comments exist, move the card: `make board-status issue=<N>
+   status="Design"` if the issue has `needs-design`, otherwise `status="Arch Review"`.
 
 ```markdown
 ## 🏷️ Product Owner — Refinement
@@ -49,7 +52,7 @@ Backlog → [YOU + BA: Refinement] → Arch Review → QA Scenarios → Ready fo
 <user stories, priority rationale, success metrics, scope>
 
 ---
-**Status:** Moving to → `Arch Review`
+**Status:** Moving to → `Design` / `Arch Review`
 ```
 
 A decision you cannot make alone (pricing, legal, a trade-off the owner must accept) is written as

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{PROJECT_NAME}} Hub</title>
+<link rel="stylesheet" href="assets/hub.css">
+</head>
+<body>
+<!--
+  Hub home — owned by the project after install (dev-kit seeds it once). Edited by /hub
+  (.claude/commands/hub.md) and checked by `make hub-check`.
+
+  Each tab has a pinned entry page and one table whose rows live between HUB:<TAB>:START/END markers.
+  Row id = <folder>-<slug>, first cell links <folder>/<slug>.html. One row per page; a page without a
+  row, or a row without a page, fails `make hub-check`.
+    HUB:PRODUCT       product/       Page · What it covers · Verified
+    HUB:DESIGNS       designs/       Area · Implemented · Accepted · Proposed · Updated   (guide.html is pinned, no row)
+    HUB:WAITING       —              one <li> per area with Proposed > 0
+    HUB:DIAGRAMS      diagrams/      Diagram · Category · Verified · Related designs
+    HUB:WORKFLOWS     workflows/     Page · What it covers · Verified
+    HUB:QA / HUB:CICD / HUB:SECURITY / HUB:ENV / HUB:INTEGRATIONS   qa/ cicd/ security/ env/ integrations/
+  Remove a table's "empty-row" when its first real row is added. Update HUB:UPDATED on every change.
+  Relative links only: the hub opens from file://, from a GitHub Pages sub-path and as an artifact.
+-->
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="page">
+    <h1>{{PROJECT_NAME}} Hub</h1>
+    <p class="muted">Everything about {{PROJECT_NAME}} that is easier to see than to read: what it is and where it is going, mockups from proposal to what shipped, diagrams of how it works today, how the team builds it, and reference pages for QA, CI/CD, security, environment and integrations.</p>
+    <p class="small muted">Last updated <!-- HUB:UPDATED -->not yet<!-- /HUB:UPDATED --> · Source: <code>docs/hub/</code> in <a href="https://github.com/{{GITHUB_REPO}}/tree/{{DEFAULT_BRANCH}}/docs/hub">{{GITHUB_REPO}}</a> (the repo copy is the source of truth) · Changed with <code>/hub</code></p>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Hub tabs">
+    <a role="tab" id="tab-product" href="#product" aria-controls="product">Product</a>
+    <a role="tab" id="tab-designs" href="#designs" aria-controls="designs">Designs</a>
+    <a role="tab" id="tab-system-design" href="#system-design" aria-controls="system-design">System design</a>
+    <a role="tab" id="tab-workflows" href="#workflows" aria-controls="workflows">Workflows</a>
+    <a role="tab" id="tab-qa" href="#qa" aria-controls="qa">QA</a>
+    <a role="tab" id="tab-cicd" href="#cicd" aria-controls="cicd">CI/CD</a>
+    <a role="tab" id="tab-security" href="#security" aria-controls="security">Security</a>
+    <a role="tab" id="tab-env" href="#env" aria-controls="env">Environment</a>
+    <a role="tab" id="tab-integrations" href="#integrations" aria-controls="integrations">Integrations</a>
+  </nav>
+
+  <!-- ─────────────────────────────── Product ─────────────────────────────── -->
+  <section class="tabpanel" role="tabpanel" id="product" aria-labelledby="tab-product">
+    <section class="panel pinned" aria-labelledby="product-pin-h">
+      <h2 id="product-pin-h"><a href="product/overview.html">Product overview</a></h2>
+      <p class="muted">What {{PROJECT_NAME}} is, who it is for, where it stands and where it is going. Start here.</p>
+    </section>
+    <section class="panel" aria-labelledby="product-pages-h">
+      <h2 id="product-pages-h">Product pages</h2>
+      <p class="small muted">Vision, roadmap (from GitHub milestones), user journeys, releases, glossary. Each page names its sources and the commit it was checked against.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Page</th><th scope="col">What it covers</th><th scope="col">Verified</th></tr></thead>
+          <tbody>
+<!-- HUB:PRODUCT:START — one <tr id="product-<slug>"> per page -->
+            <tr id="product-overview"><td><a href="product/overview.html">Product overview</a></td><td>What it is, who it is for, where it is going.</td><td>not yet</td></tr>
+<!-- HUB:PRODUCT:END -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="product-how-h">
+      <h2 id="product-how-h">How this tab works</h2>
+      <ol class="log">
+        <li>Pages describe the product as the repo and GitHub record it. The roadmap is built from milestones and issues, not copied from a document; when they disagree the page says so.</li>
+        <li><code>/hub page product &lt;slug&gt; — &lt;title&gt;</code> adds a page; <code>/hub ship</code> updates the journey and roadmap pages when a pull request changes what users see.</li>
+      </ol>
+    </section>
+  </section>
+
+  <!-- ─────────────────────────────── Designs ─────────────────────────────── -->
+  <section class="tabpanel" role="tabpanel" id="designs" aria-labelledby="tab-designs">
+    <section class="panel pinned" aria-labelledby="designs-pin-h">
+      <h2 id="designs-pin-h"><a href="designs/guide.html">Design guide</a></h2>
+      <p class="muted">Principles, tokens, component states, the mockup checklist and the WCAG 2.1 AA floor. Read it before proposing a mockup.</p>
+    </section>
+    <section class="panel" aria-labelledby="designs-pages-h">
+      <h2 id="designs-pages-h">Designs by area</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Area</th><th scope="col" class="num">Implemented</th><th scope="col" class="num">Accepted</th><th scope="col" class="num">Proposed</th><th scope="col">Updated</th></tr></thead>
+          <tbody>
+<!-- HUB:DESIGNS:START — one <tr id="designs-<area-id>"> per design page, sorted by name: Area · Implemented · Accepted · Proposed · Updated -->
+            <tr class="empty-row"><td colspan="5">No design pages yet. The first <code>/hub propose &lt;area&gt; — …</code> creates one.</td></tr>
+<!-- HUB:DESIGNS:END -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="designs-waiting-h">
+      <h2 id="designs-waiting-h">Waiting for the owner's decision</h2>
+      <ul>
+<!-- HUB:WAITING:START — one <li> per area with Proposed > 0: <li><a href="designs/<area>.html#proposed">Area</a> · 3 options for … (#issue)</li> -->
+        <li class="empty">Nothing is waiting.</li>
+<!-- HUB:WAITING:END -->
+      </ul>
+    </section>
+    <section class="panel" aria-labelledby="designs-how-h">
+      <h2 id="designs-how-h">How this tab works</h2>
+      <ol class="log">
+        <li>One page per app area, created the first time something in that area is designed. Each page has four parts: <span class="pill implemented">Implemented</span> <span class="pill accepted">Accepted</span> <span class="pill proposed">Proposed</span> and a text-only Decision log.</li>
+        <li>Issues labelled <code>needs-design</code> pass the Design stage: the UI designer agent proposes options here (<code>/hub propose</code>) and the owner picks one (<code>/hub decide</code>).</li>
+        <li>When an option is picked it moves to Accepted and every option that lost is deleted, leaving one line in the Decision log. The accepted mockup is part of the issue's spec.</li>
+        <li>When the pull request that builds it merges, <code>/hub ship</code> moves it to Implemented and updates the mockup to what was actually built.</li>
+      </ol>
+    </section>
+  </section>
+
+  <!-- ──────────────────────────── System design ──────────────────────────── -->
+  <section class="tabpanel" role="tabpanel" id="system-design" aria-labelledby="tab-system-design">
+    <section class="panel pinned" aria-labelledby="diagrams-pin-h">
+      <h2 id="diagrams-pin-h">Diagrams of how {{PROJECT_NAME}} works today</h2>
+      <p class="muted">One page per idea, in four categories: <strong>Platform</strong> (architecture, services, APIs), <strong>Data</strong> (models), <strong>Product flows</strong> and <strong>User journeys</strong>. Each is checked against the code, not the docs, and stamped with the commit it was checked against.</p>
+    </section>
+    <section class="panel" aria-labelledby="diagrams-pages-h">
+      <h2 id="diagrams-pages-h">Diagrams</h2>
+      <p class="small muted">Grouped by category. A diagram checked more than 60 days ago needs re-checking before anyone relies on it.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Diagram</th><th scope="col">Category</th><th scope="col">Verified</th><th scope="col">Related designs</th></tr></thead>
+          <tbody>
+<!-- HUB:DIAGRAMS:START — one <tr id="diagrams-<slug>"> per diagram, grouped: Platform, Data, Product flows, User journeys -->
+            <tr class="empty-row"><td colspan="4">No diagrams yet. <code>/hub diagram &lt;slug&gt; — &lt;title&gt; — &lt;category&gt;</code> adds one.</td></tr>
+<!-- HUB:DIAGRAMS:END -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="diagrams-how-h">
+      <h2 id="diagrams-how-h">How this tab works</h2>
+      <ol class="log">
+        <li>Every diagram is drawn with the hub's diagram kit — a JSON spec in the page, rendered to SVG with no network — so they share one look and a change shows up as a readable diff. No screenshots or exports.</li>
+        <li>Three parts per page: <strong>Current</strong> (verified, stamped), <strong>Planned</strong> (approved, not built, linked to its issue) and a <strong>Change log</strong>.</li>
+        <li><code>/hub ship</code> updates every diagram a merged pull request changed; <code>/hub status</code> lists stamps older than 60 days.</li>
+      </ol>
+    </section>
+  </section>
+
+  <!-- ─────────────────────────────── Workflows ────────────────────────────── -->
+  <section class="tabpanel" role="tabpanel" id="workflows" aria-labelledby="tab-workflows">
+    <section class="panel pinned" aria-labelledby="workflows-pin-h">
+      <h2 id="workflows-pin-h"><a href="workflows/overview.html">How work moves</a></h2>
+      <p class="muted">The issue lifecycle from Backlog to Done: who acts at each status, the lanes, and the gates a change must pass.</p>
+    </section>
+    <section class="panel" aria-labelledby="workflows-pages-h">
+      <h2 id="workflows-pages-h">Workflow pages</h2>
+      <p class="small muted">Commands, rules and agents, explained. The instruction files and command files in the repo are the source of truth.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Page</th><th scope="col">What it covers</th><th scope="col">Verified</th></tr></thead>
+          <tbody>
+<!-- HUB:WORKFLOWS:START — one <tr id="workflows-<slug>"> per page -->
+            <tr id="workflows-overview"><td><a href="workflows/overview.html">How work moves</a></td><td>Statuses, owners, lanes and gates of the issue lifecycle.</td><td>not yet</td></tr>
+<!-- HUB:WORKFLOWS:END -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="workflows-how-h">
+      <h2 id="workflows-how-h">How this tab works</h2>
+      <ol class="log">
+        <li>One page per command (<code>.claude/commands/</code>), per rule group and for the agents. Each names its source files and is stamped with the commit it was checked against.</li>
+        <li><code>/hub ship</code> updates the matching page when a pull request changes a command, an agent, a hook or a rule.</li>
+      </ol>
+    </section>
+  </section>
+
+  <!-- ───────────────────────────────── QA ───────────────────────────────── -->
+  <section class="tabpanel" role="tabpanel" id="qa" aria-labelledby="tab-qa">
+    <section class="panel pinned" aria-labelledby="qa-pin-h">
+      <h2 id="qa-pin-h">QA overview</h2>
+      <p class="muted">Test layers and who writes them, coverage per module, scenario IDs and the QA rules. The entry page is <code>qa/overview.html</code>, created with <code>/hub page qa overview — QA overview</code>.</p>
+    </section>
+    <section class="panel" aria-labelledby="qa-pages-h">
+      <h2 id="qa-pages-h">QA pages</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Page</th><th scope="col">What it covers</th><th scope="col">Verified</th></tr></thead>
+          <tbody>
+<!-- HUB:QA:START — one <tr id="qa-<slug>"> per page -->
+            <tr class="empty-row"><td colspan="3">No pages yet.</td></tr>
+<!-- HUB:QA:END -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="qa-how-h">
+      <h2 id="qa-how-h">How this tab works</h2>
+      <p>Reference pages explain the QA setup that lives in the repo (test docs, registries, test configs). Each names its sources and its verified commit; the repo wins when they disagree. <code>/hub ship</code> updates them when a pull request changes test rules or coverage.</p>
+    </section>
+  </section>
+
+  <!-- ─────────────────────────────── CI/CD ─────────────────────────────── -->
+  <section class="tabpanel" role="tabpanel" id="cicd" aria-labelledby="tab-cicd">
+    <section class="panel pinned" aria-labelledby="cicd-pin-h">
+      <h2 id="cicd-pin-h">CI/CD overview</h2>
+      <p class="muted">The pipeline from push to release: every check, where it runs, how deploys and rollbacks work. The entry page is <code>cicd/overview.html</code>, created with <code>/hub page cicd overview — CI/CD overview</code>.</p>
+    </section>
+    <section class="panel" aria-labelledby="cicd-pages-h">
+      <h2 id="cicd-pages-h">CI/CD pages</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Page</th><th scope="col">What it covers</th><th scope="col">Verified</th></tr></thead>
+          <tbody>
+<!-- HUB:CICD:START — one <tr id="cicd-<slug>"> per page -->
+            <tr class="empty-row"><td colspan="3">No pages yet.</td></tr>
+<!-- HUB:CICD:END -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="cicd-how-h">
+      <h2 id="cicd-how-h">How this tab works</h2>
+      <p>Pages are checked against the workflow files, build scripts and deploy config in the repo, and stamped. <code>/hub ship</code> updates them when a pull request changes CI or deploy config.</p>
+    </section>
+  </section>
+
+  <!-- ────────────────────────────── Security ────────────────────────────── -->
+  <section class="tabpanel" role="tabpanel" id="security" aria-labelledby="tab-security">
+    <section class="panel pinned" aria-labelledby="security-pin-h">
+      <h2 id="security-pin-h">Security overview</h2>
+      <p class="muted">Trust boundaries, authentication, data access, privacy and the security gates. The entry page is <code>security/overview.html</code>, created with <code>/hub page security overview — Security overview</code>.</p>
+    </section>
+    <section class="panel" aria-labelledby="security-pages-h">
+      <h2 id="security-pages-h">Security pages</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Page</th><th scope="col">What it covers</th><th scope="col">Verified</th></tr></thead>
+          <tbody>
+<!-- HUB:SECURITY:START — one <tr id="security-<slug>"> per page -->
+            <tr class="empty-row"><td colspan="3">No pages yet.</td></tr>
+<!-- HUB:SECURITY:END -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="security-how-h">
+      <h2 id="security-how-h">How this tab works</h2>
+      <p>Describe controls and where they are enforced — never secrets, keys, real user data or an unfixed vulnerability's details. A published hub may be read by more people than the repo.</p>
+    </section>
+  </section>
+
+  <!-- ───────────────────────────── Environment ───────────────────────────── -->
+  <section class="tabpanel" role="tabpanel" id="env" aria-labelledby="tab-env">
+    <section class="panel pinned" aria-labelledby="env-pin-h">
+      <h2 id="env-pin-h">Environment overview</h2>
+      <p class="muted">Every configuration variable by group: purpose, who reads it, whether it is secret, where it must be set. The entry page is <code>env/overview.html</code>, created with <code>/hub page env overview — Environment overview</code>.</p>
+    </section>
+    <section class="panel" aria-labelledby="env-pages-h">
+      <h2 id="env-pages-h">Environment pages</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Page</th><th scope="col">What it covers</th><th scope="col">Verified</th></tr></thead>
+          <tbody>
+<!-- HUB:ENV:START — one <tr id="env-<slug>"> per page -->
+            <tr class="empty-row"><td colspan="3">No pages yet.</td></tr>
+<!-- HUB:ENV:END -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="env-how-h">
+      <h2 id="env-how-h">How this tab works</h2>
+      <p>Variable <strong>names</strong> and non-secret defaults only — never a secret value. Built from the example env file and the config loader in the repo.</p>
+    </section>
+  </section>
+
+  <!-- ───────────────────────────── Integrations ───────────────────────────── -->
+  <section class="tabpanel" role="tabpanel" id="integrations" aria-labelledby="tab-integrations">
+    <section class="panel pinned" aria-labelledby="integrations-pin-h">
+      <h2 id="integrations-pin-h">Integrations overview</h2>
+      <p class="muted">Every third-party service: what it is for, what data it receives, its status and how to switch it off. The entry page is <code>integrations/overview.html</code>, created with <code>/hub page integrations overview — Integrations overview</code>.</p>
+    </section>
+    <section class="panel" aria-labelledby="integrations-pages-h">
+      <h2 id="integrations-pages-h">Integrations pages</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Page</th><th scope="col">What it covers</th><th scope="col">Verified</th></tr></thead>
+          <tbody>
+<!-- HUB:INTEGRATIONS:START — one <tr id="integrations-<slug>"> per page -->
+            <tr class="empty-row"><td colspan="3">No pages yet.</td></tr>
+<!-- HUB:INTEGRATIONS:END -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="integrations-how-h">
+      <h2 id="integrations-how-h">How this tab works</h2>
+      <p>One page per significant provider. Each says what data leaves the system, the feature flag or kill switch, and the variables it needs (names only).</p>
+    </section>
+  </section>
+</main>
+<script src="assets/hub.js"></script>
+</body>
+</html>
