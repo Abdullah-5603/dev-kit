@@ -30,7 +30,10 @@ mapfile -t shells < <(
   { echo "$KIT"; echo "$ROOT/tests/run.sh"
     find "$ROOT/packs" -type f \( -name '*.sh' -o -path '*/.githooks/*' \) ; } | sort -u)
 if command -v shellcheck >/dev/null 2>&1; then
-  for f in "${shells[@]}"; do check "shellcheck ${f#"$ROOT"/}" shellcheck -x "$f"; done
+  for f in "${shells[@]}"; do
+    if out="$(shellcheck -x "$f" 2>&1)"; then ok "shellcheck ${f#"$ROOT"/}"
+    else bad "shellcheck ${f#"$ROOT"/}"; printf '%s\n' "$out" | sed 's/^/      /'; fi
+  done
 else
   echo "  (shellcheck not installed — syntax check only)"
   for f in "${shells[@]}"; do
