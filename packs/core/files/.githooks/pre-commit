@@ -1,0 +1,28 @@
+#!/bin/sh
+# dev-kit core — runs before every commit.
+#  1. No direct commits to the default branch.
+#  2. The three AI instruction files must be identical (edit CLAUDE.md, then `make instructions-sync`).
+#  3. Pack hooks in .githooks/pre-commit.d/ run in order.
+
+branch=$(git symbolic-ref --short HEAD 2>/dev/null)
+# The very first commit of a new repository is allowed on the default branch (bootstrap).
+if [ "$branch" = "{{DEFAULT_BRANCH}}" ] && git rev-parse --verify -q HEAD >/dev/null; then
+  echo "❌ Direct commits to '{{DEFAULT_BRANCH}}' are not allowed. Work on a branch: make worktree name=<issue>-<slug>"
+  echo "   (emergency only: git commit --no-verify)"
+  exit 1
+fi
+
+for f in .github/copilot-instructions.md AGENTS.md; do
+  if [ -f "$f" ] && ! cmp -s CLAUDE.md "$f"; then
+    echo "❌ $f differs from CLAUDE.md. CLAUDE.md is the one you edit; run: make instructions-sync"
+    exit 1
+  fi
+done
+
+if [ -d .githooks/pre-commit.d ]; then
+  for hook in .githooks/pre-commit.d/*; do
+    [ -x "$hook" ] || continue
+    "$hook" || exit 1
+  done
+fi
+exit 0

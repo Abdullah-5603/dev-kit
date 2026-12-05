@@ -1,0 +1,39 @@
+# {{PROJECT_NAME}} — AI Instructions
+
+> Read by Claude Code (`CLAUDE.md`), GitHub Copilot (`.github/copilot-instructions.md`) and other
+> agents (`AGENTS.md`). The three files are identical: **edit `CLAUDE.md`, then run
+> `make instructions-sync`** — the pre-commit hook refuses a commit where they differ.
+> Sections between `<!-- kit:… -->` markers are managed by [dev-kit](https://github.com/joresa/dev-kit)
+> and replaced by `kit update`; write project rules in the section at the bottom.
+
+**Tools that cannot run slash commands:** every `/command` named here is a plain procedure in
+`.claude/commands/<command>.md`, and every agent role is described in `.claude/agents/<role>.md`.
+Open the file and follow it step by step — the rules are the same whichever tool runs them.
+
+## Ground rules
+
+- **Issue first.** No work without a GitHub issue. Branches are `<type>/<issue>-<slug>`
+  (`feature`, `fix`, `docs`, `refactor`, `chore`, `enhancement`, `test`); `release/v*` and
+  `hotfix/*` are exempt. The pre-push hook enforces this.
+- **Never commit to or push `{{DEFAULT_BRANCH}}`.** Everything lands through a pull request.
+- **One issue, one branch, one PR.** Never mix two issues in one branch.
+- **The three commands.** `make check` (lint + typecheck) before every commit, `make test`
+  before every PR, `make e2e` for end-to-end. Each project sets `CHECK_CMD`, `TEST_CMD` and
+  `E2E_CMD` once (in `Makefile` or a stack pack); every procedure in this file calls the `make`
+  target, never a stack-specific command, so the workflow is the same in every stack.
+- **A refusal is the gate working.** When a hook, guard test or tool refuses, fix the cause.
+  Never `--no-verify`, never override a data-loss prompt, never skip or disable a test to get green.
+- **Report faithfully.** Say what was run, what passed, what was skipped and why.
+- **Secrets never enter the repo or a chat.** `.env` is ignored; `.env.example` lists every
+  variable with a safe placeholder and is updated in the same PR that adds a variable.
+- **Conventional commits:** `feat: …`, `fix: …`, `docs: …`, `chore: …`, `refactor: …`, `test: …`.
+
+## Hard rules for agents
+
+- Read the issue **and every comment on it** before writing code: `gh issue view <N> --comments`.
+- Prefer `git` and the `gh` CLI (REST: `gh api`) over GitHub MCP tools; they are cheaper and
+  do not share a GraphQL budget with other agents.
+- At most 4 agents in parallel when any of them touch GitHub; lifecycle stages of one issue
+  run one at a time.
+- Temporary files (review JSON, PR bodies, summaries) go in a scratch directory outside the
+  working tree, so the worktree stays clean.

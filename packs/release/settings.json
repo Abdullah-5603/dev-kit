@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make release-changelog)",
+      "Bash(make release-pending)",
+      "Bash(scripts/kit/release-bump.sh --check*)",
+      "Bash(scripts/kit/release-bump.sh --dry-run*)",
+      "Bash(gh release view*)",
+      "Bash(gh release list*)"
+    ]
+  }
+}

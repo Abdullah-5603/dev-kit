@@ -1,0 +1,60 @@
+# Set up the toolchain and install dependencies for CI jobs.
+# Installed once by dev-kit (cicd-actions pack); this file belongs to the project — edit it.
+#
+# Default behaviour (detects by files at the repository root):
+#   package-lock.json            → setup-node (.nvmrc / .node-version, else LTS) + npm ci
+#   pyproject.toml / requirements.txt → setup-python (.python-version, else 3.x) + pip install
+# Anything else: replace the steps below with your stack's setup.
+name: Set up project
+description: Install the toolchain and dependencies the make targets need
+
+runs:
+  using: composite
+  steps:
+    - name: Detect stack
+      id: detect
+      shell: bash
+      run: |
+        node=false; python=false; node_file=""; node_ver=""; py_file=""; py_ver=""
+        if [ -f package-lock.json ]; then
+          node=true
+          if [ -f .nvmrc ]; then node_file=.nvmrc
+          elif [ -f .node-version ]; then node_file=.node-version
+          else node_ver=lts/*; fi
+        fi
+        if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
+          python=true
+          if [ -f .python-version ]; then py_file=.python-version; else py_ver=3.x; fi
+        fi
+        {
+          echo "node=$node"; echo "node_file=$node_file"; echo "node_ver=$node_ver"
+          echo "python=$python"; echo "py_file=$py_file"; echo "py_ver=$py_ver"
+        } >> "$GITHUB_OUTPUT"
+        echo "Detected: node=$node python=$python"
+
+    - if: steps.detect.outputs.node == 'true'
+      uses: actions/setup-node@v4
+      with:
+        node-version-file: ${{ steps.detect.outputs.node_file }}
+        node-version: ${{ steps.detect.outputs.node_ver }}
+        cache: npm
+
+    - if: steps.detect.outputs.node == 'true'
+      name: Install Node dependencies
+      shell: bash
+      run: npm ci
+
+    - if: steps.detect.outputs.python == 'true'
+      uses: actions/setup-python@v5
+      with:
+        python-version-file: ${{ steps.detect.outputs.py_file }}
+        python-version: ${{ steps.detect.outputs.py_ver }}
+
+    - if: steps.detect.outputs.python == 'true'
+      name: Install Python dependencies
+      shell: bash
+      run: |
+        python -m pip install --upgrade pip
+        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+        if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
+        if [ -f pyproject.toml ]; then pip install -e ".[dev]"; fi

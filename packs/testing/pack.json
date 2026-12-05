@@ -1,0 +1,6 @@
+{
+  "name": "testing",
+  "description": "Test pyramid & ownership, QA module docs with Gherkin mirroring, E2E gate, QA engineer agent, /write-gherkin, /write-e2e",
+  "requires": ["workflow"],
+  "seedOnly": ["docs/testing/QA_MASTER_PLAN.md", "docs/testing/qa-module-registry.json"]
+}

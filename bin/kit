@@ -1,0 +1,333 @@
+#!/usr/bin/env bash
+# dev-kit — install workflow, testing, CI/CD, release and design packs into a project.
+#
+#   kit list                                   list available packs
+#   kit init <dir> --name <Name> --repo <owner/repo> [--packs a,b] [--board <n>] [--branch main]
+#   kit add <pack>[,<pack>...]   [--project <dir>]   add packs to an installed project
+#   kit update                   [--project <dir>]   pull newer pack files, keep local edits
+#   kit doctor                   [--project <dir>]   check prerequisites and project health
+#
+# Requires: bash 4+, git, jq. `gh` is needed by the workflow pack at run time, not here.
+set -euo pipefail
+
+if ((BASH_VERSINFO[0] < 4)); then
+  echo "❌ dev-kit needs bash 4+ (macOS ships 3.2): brew install bash" >&2; exit 1
+fi
+
+KIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+KIT_VERSION="$(cat "$KIT_ROOT/VERSION")"
+PACKS_DIR="$KIT_ROOT/packs"
+INSTRUCTION_FILES=("CLAUDE.md" ".github/copilot-instructions.md" "AGENTS.md")
+
+die()  { printf '❌ %s\n' "$*" >&2; exit 1; }
+info() { printf '%s\n' "$*"; }
+warn() { printf '⚠️  %s\n' "$*" >&2; }
+
+need() { command -v "$1" >/dev/null 2>&1 || die "'$1' is required but not installed"; }
+
+pack_json()   { printf '%s/%s/pack.json' "$PACKS_DIR" "$1"; }
+pack_exists() { [[ -f "$(pack_json "$1")" ]]; }
+
+sha() { # portable sha256 (Linux: sha256sum, macOS: shasum)
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+# ---------------------------------------------------------------- dependency resolution
+# Prints packs in install order (dependencies first), core always first, no duplicates.
+resolve_packs() {
+  local -a order=() ; local -A seen=()
+  visit() {
+    local p="$1"
+    [[ -n "${seen[$p]:-}" ]] && return 0
+    pack_exists "$p" || die "unknown pack '$p' (run: kit list)"
+    seen[$p]=1
+    local dep
+    for dep in $(jq -r '.requires[]?' "$(pack_json "$p")"); do visit "$dep"; done
+    order+=("$p")
+  }
+  visit core
+  local p
+  for p in "$@"; do [[ -n "$p" ]] && visit "$p"; done
+  printf '%s\n' "${order[@]}"
+}
+
+# ---------------------------------------------------------------- templating
+# Variables come from .kit/kit.json `vars`; {{NAME}} in pack files is replaced on copy.
+render() { # render <src> <dest> <vars-json>
+  local src="$1" dest="$2" vars="$3"
+  mkdir -p "$(dirname "$dest")"
+  if grep -Iq . "$src" 2>/dev/null || [[ ! -s "$src" ]]; then
+    jq -Rr --argjson v "$vars" '
+      reduce ($v | to_entries[]) as $e (.; gsub("\\{\\{" + $e.key + "\\}\\}"; ($e.value | tostring)))
+    ' < "$src" > "$dest"
+  else
+    cp "$src" "$dest" # binary: copied verbatim
+  fi
+  [[ -x "$src" ]] && chmod +x "$dest"
+  return 0
+}
+
+# ---------------------------------------------------------------- instructions
+# CLAUDE.md, .github/copilot-instructions.md and AGENTS.md are generated from every
+# installed pack's instructions.md, each inside <!-- kit:<pack> --> markers. Text
+# outside the markers belongs to the project and survives `kit update`.
+compose_instructions() { # compose_instructions <project> <vars-json> <packs...>
+  local proj="$1" vars="$2"; shift 2
+  local tmp; tmp="$(mktemp)"
+  local existing="$proj/CLAUDE.md"
+  local p frag
+  {
+    for p in "$@"; do
+      frag="$PACKS_DIR/$p/instructions.md"
+      [[ -f "$frag" ]] || continue
+      printf '<!-- kit:%s begin — managed by dev-kit; edit outside these markers -->\n' "$p"
+      render "$frag" "$tmp.frag" "$vars"
+      cat "$tmp.frag"
+      printf '<!-- kit:%s end -->\n\n' "$p"
+    done
+  } > "$tmp.kit"
+
+  if [[ -f "$existing" ]] && grep -q '<!-- kit:core begin' "$existing"; then
+    # Keep the project's own text: everything after the last kit end marker (leading blank lines dropped).
+    awk '
+      /<!-- kit:[a-z0-9-]+ end -->/ { last = NR }
+      { line[NR] = $0 }
+      END { i = last + 1; while (i <= NR && line[i] == "") i++; for (; i <= NR; i++) print line[i] }
+    ' "$existing" > "$tmp.own"
+  else
+    render "$PACKS_DIR/core/project-section.md" "$tmp.own" "$vars"
+  fi
+  cat "$tmp.kit" "$tmp.own" > "$tmp"
+  local f
+  for f in "${INSTRUCTION_FILES[@]}"; do
+    mkdir -p "$(dirname "$proj/$f")"
+    cp "$tmp" "$proj/$f"
+  done
+  rm -f "$tmp" "$tmp.kit" "$tmp.own" "$tmp.frag"
+}
+
+# ---------------------------------------------------------------- settings merge
+# .claude/settings.json = union of every pack's settings.json fragment + the project's
+# own additions (anything already in the file is kept).
+merge_settings() { # merge_settings <project> <vars-json> <packs...>
+  local proj="$1" vars="$2"; shift 2
+  local -a inputs=()
+  local p rendered
+  for p in "$@"; do
+    if [[ -f "$PACKS_DIR/$p/settings.json" ]]; then
+      rendered="$(mktemp)"
+      render "$PACKS_DIR/$p/settings.json" "$rendered" "$vars"
+      inputs+=("$rendered")
+    fi
+  done
+  [[ -f "$proj/.claude/settings.json" ]] && inputs+=("$proj/.claude/settings.json")
+  ((${#inputs[@]})) || return 0
+  mkdir -p "$proj/.claude"
+  jq -s '
+    def uniq_keep_order: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
+    reduce .[] as $x ({};
+      .permissions.allow = (((.permissions.allow // []) + ($x.permissions.allow // [])) | uniq_keep_order)
+      | .permissions.deny = (((.permissions.deny // []) + ($x.permissions.deny // [])) | uniq_keep_order)
+      | .hooks = (reduce (($x.hooks // {}) | to_entries[]) as $e (.hooks // {};
+          .[$e.key] = (((.[$e.key] // []) + $e.value) | uniq_keep_order)))
+      | . + ($x | del(.permissions, .hooks))
+    )
+    | if (.hooks // {}) == {} then del(.hooks) else . end
+  ' "${inputs[@]}" > "$proj/.claude/settings.json.tmp"
+  mv "$proj/.claude/settings.json.tmp" "$proj/.claude/settings.json"
+  for p in "${inputs[@]}"; do [[ "$p" == "$proj/.claude/settings.json" ]] || rm -f "$p"; done
+}
+
+# ---------------------------------------------------------------- file install
+# install_pack_files <project> <pack> <vars-json> <mode: init|update>
+# Records a checksum per file in .kit/kit.json so `update` can tell kit-owned files
+# (safe to overwrite) from files the project changed (written as <file>.kit-new).
+install_pack_files() {
+  local proj="$1" pack="$2" vars="$3" mode="$4"
+  local src_root="$PACKS_DIR/$pack/files"
+  [[ -d "$src_root" ]] || return 0
+  local seed_only; seed_only="$(jq -c '.seedOnly // []' "$(pack_json "$pack")")"
+  local lock="$proj/.kit/kit.json"
+  local rel src dest tmp new_sum old_sum cur_sum
+  while IFS= read -r -d '' src; do
+    rel="${src#"$src_root"/}"
+    dest="$proj/$rel"
+    tmp="$(mktemp)"
+    render "$src" "$tmp" "$vars"
+    new_sum="$(sha "$tmp")"
+    old_sum="$(jq -r --arg f "$rel" '.files[$f].sha // empty' "$lock")"
+
+    if [[ ! -e "$dest" ]]; then
+      mkdir -p "$(dirname "$dest")"; mv "$tmp" "$dest"
+      info "  + $rel"
+    elif jq -e --arg f "$rel" 'index($f)' <<<"$seed_only" >/dev/null; then
+      rm -f "$tmp"; continue # project-owned after first install
+    else
+      cur_sum="$(sha "$dest")"
+      if [[ "$cur_sum" == "$new_sum" ]]; then
+        rm -f "$tmp"
+      elif [[ "$old_sum" == "$new_sum" ]]; then
+        rm -f "$tmp"; continue # kit unchanged since install: keep the local edit, nothing new to offer
+      elif [[ -n "$old_sum" && "$cur_sum" == "$old_sum" ]]; then
+        mv "$tmp" "$dest"; info "  ~ $rel"
+      else
+        mv "$tmp" "$dest.kit-new"
+        warn "$rel has local changes — new version written to $rel.kit-new (merge by hand)"
+        continue
+      fi
+    fi
+    jq --arg f "$rel" --arg s "$new_sum" --arg p "$pack" \
+      '.files[$f] = {sha: $s, pack: $p}' "$lock" > "$lock.tmp" && mv "$lock.tmp" "$lock"
+  done < <(find "$src_root" -type f -print0 | sort -z)
+}
+
+apply_packs() { # apply_packs <project> <mode> — (re)install every pack listed in the lock
+  local proj="$1" mode="$2"
+  local lock="$proj/.kit/kit.json"
+  local vars; vars="$(jq -c '.vars' "$lock")"
+  local -a packs
+  mapfile -t packs < <(jq -r '.packs[]' "$lock")
+  local p
+  for p in "${packs[@]}"; do
+    info "• $p"
+    install_pack_files "$proj" "$p" "$vars" "$mode"
+  done
+  compose_instructions "$proj" "$vars" "${packs[@]}"
+  merge_settings "$proj" "$vars" "${packs[@]}"
+  jq --arg v "$KIT_VERSION" --arg c "$(git -C "$KIT_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)" \
+    '.kitVersion = $v | .kitCommit = $c' "$lock" > "$lock.tmp" && mv "$lock.tmp" "$lock"
+  if git -C "$proj" rev-parse --git-dir >/dev/null 2>&1 && [[ -d "$proj/.githooks" ]]; then
+    git -C "$proj" config core.hooksPath .githooks
+  fi
+}
+
+# ---------------------------------------------------------------- commands
+cmd_list() {
+  local f
+  for f in "$PACKS_DIR"/*/pack.json; do
+    jq -r '"  \(.name | . + (" " * (14 - length)))\(.description)\(if (.requires // []) | length > 0 then "  [needs: \(.requires | join(", "))]" else "" end)"' "$f"
+  done
+}
+
+cmd_init() {
+  local dir="" name="" repo="" pack_list="" board="" branch="main"
+  while (($#)); do
+    case "$1" in
+      --name) name="$2"; shift 2 ;;
+      --repo) repo="$2"; shift 2 ;;
+      --packs) pack_list="$2"; shift 2 ;;
+      --board) board="$2"; shift 2 ;;
+      --branch) branch="$2"; shift 2 ;;
+      -*) die "unknown option $1" ;;
+      *) dir="$1"; shift ;;
+    esac
+  done
+  [[ -n "$dir" ]]  || die "usage: kit init <dir> --name <Name> --repo <owner/repo> [--packs a,b]"
+  [[ -n "$name" ]] || die "--name is required"
+  [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--repo must look like owner/repo"
+  [[ -z "$board" || "$board" =~ ^[0-9]+$ ]] || die "--board must be a GitHub Project number"
+
+  mkdir -p "$dir"; dir="$(cd "$dir" && pwd)"
+  [[ -f "$dir/.kit/kit.json" ]] && die "$dir already has a kit install — use 'kit add' or 'kit update'"
+  git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || git -C "$dir" init -q -b "$branch"
+
+  IFS=',' read -r -a requested <<<"$pack_list"
+  mapfile -t ordered < <(resolve_packs "${requested[@]}")
+
+  local slug; slug="$(tr '[:upper:] ' '[:lower:]-' <<<"$name" | tr -cd 'a-z0-9-')"
+  mkdir -p "$dir/.kit"
+  jq -n --arg name "$name" --arg slug "$slug" --arg repo "$repo" --arg board "$board" \
+        --arg branch "$branch" --arg kv "$KIT_VERSION" \
+        --argjson packs "$(printf '%s\n' "${ordered[@]}" | jq -R . | jq -s .)" '{
+      kitVersion: $kv, packs: $packs,
+      vars: {
+        PROJECT_NAME: $name, PROJECT_SLUG: $slug,
+        GITHUB_REPO: $repo, GITHUB_OWNER: ($repo | split("/")[0]), GITHUB_REPO_NAME: ($repo | split("/")[1]),
+        DEFAULT_BRANCH: $branch, BOARD_NUMBER: $board, KIT_VERSION: $kv
+      },
+      files: {}
+    }' > "$dir/.kit/kit.json"
+
+  info "Installing dev-kit $KIT_VERSION into $dir"
+  apply_packs "$dir" init
+  info ""
+  info "✅ Installed: ${ordered[*]}"
+  info "Next: cd $dir && make help"
+  [[ -z "$board" ]] && info "      No --board given: run 'make board-setup' (workflow pack) to create the GitHub Project."
+  return 0
+}
+
+project_dir() { # --project <dir> or the current directory, must hold .kit/kit.json
+  local dir="."
+  while (($#)); do case "$1" in --project) dir="$2"; shift 2 ;; *) shift ;; esac; done
+  dir="$(cd "$dir" && pwd)"
+  [[ -f "$dir/.kit/kit.json" ]] || die "$dir has no .kit/kit.json — run 'kit init' first"
+  printf '%s' "$dir"
+}
+
+cmd_add() {
+  [[ $# -ge 1 && "$1" != --* ]] || die "usage: kit add <pack>[,<pack>...] [--project <dir>]"
+  local list="$1"; shift
+  local dir; dir="$(project_dir "$@")"
+  local lock="$dir/.kit/kit.json"
+  IFS=',' read -r -a add <<<"$list"
+  mapfile -t current < <(jq -r '.packs[]' "$lock")
+  mapfile -t ordered < <(resolve_packs "${current[@]}" "${add[@]}")
+  jq --argjson packs "$(printf '%s\n' "${ordered[@]}" | jq -R . | jq -s .)" '.packs = $packs' \
+    "$lock" > "$lock.tmp" && mv "$lock.tmp" "$lock"
+  apply_packs "$dir" update
+  info "✅ Packs now: ${ordered[*]}"
+}
+
+cmd_update() {
+  local dir; dir="$(project_dir "$@")"
+  info "Updating $dir to dev-kit $KIT_VERSION"
+  apply_packs "$dir" update
+  local n; n="$(find "$dir" -name '*.kit-new' -not -path '*/node_modules/*' | wc -l | tr -d ' ')"
+  if [[ "$n" != 0 ]]; then
+    warn "$n file(s) need a manual merge (*.kit-new)"
+  else
+    info "✅ Up to date"
+  fi
+}
+
+cmd_doctor() {
+  local dir; dir="$(project_dir "$@")"
+  local ok=0
+  for t in git jq gh node; do
+    if command -v "$t" >/dev/null 2>&1; then info "✅ $t"; else warn "$t not found"; ok=1; fi
+  done
+  local f
+  for f in "${INSTRUCTION_FILES[@]:1}"; do
+    if cmp -s "$dir/CLAUDE.md" "$dir/$f"; then info "✅ $f in sync with CLAUDE.md"
+    else warn "$f differs from CLAUDE.md (run: make instructions-sync)"; ok=1; fi
+  done
+  local left
+  left="$(grep -rIl --exclude-dir=node_modules --exclude-dir=.git -E '\{\{[A-Z_]+\}\}' "$dir" 2>/dev/null || true)"
+  if [[ -n "$left" ]]; then warn "unrendered {{PLACEHOLDERS}} in: $left"; ok=1; else info "✅ no unrendered placeholders"; fi
+  if [[ "$(git -C "$dir" config core.hooksPath || true)" == ".githooks" ]]; then
+    info "✅ git hooks active"
+  else
+    warn "git hooks not active (git config core.hooksPath .githooks)"; ok=1
+  fi
+  info "kit version: $(jq -r .kitVersion "$dir/.kit/kit.json") · packs: $(jq -r '.packs | join(", ")' "$dir/.kit/kit.json")"
+  return $ok
+}
+
+main() {
+  need jq; need git
+  local cmd="${1:-help}"; shift || true
+  case "$cmd" in
+    list) cmd_list ;;
+    init) cmd_init "$@" ;;
+    add) cmd_add "$@" ;;
+    update) cmd_update "$@" ;;
+    doctor) cmd_doctor "$@" ;;
+    version|--version) echo "$KIT_VERSION" ;;
+    help|-h|--help) sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    *) die "unknown command '$cmd' (try: kit help)" ;;
+  esac
+}
+
+main "$@"

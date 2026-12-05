@@ -1,0 +1,49 @@
+#!/bin/sh
+# dev-kit core — runs before every push.
+#  1. Never push the default branch directly.
+#  2. Work branches carry the issue number: <type>/<issue>-<slug>.
+#     Exempt: release/v*, hotfix/*.
+#  3. The issue must exist on GitHub (checked when `gh` is authenticated).
+#  4. Pack hooks in .githooks/pre-push.d/ run in order.
+
+branch=$(git rev-parse --abbrev-ref HEAD)
+repo="{{GITHUB_REPO}}"
+
+if [ "$branch" = "{{DEFAULT_BRANCH}}" ]; then
+  echo "❌ Cannot push '{{DEFAULT_BRANCH}}' directly. Open a pull request from a branch."
+  exit 1
+fi
+
+case "$branch" in
+  release/v*|hotfix/*)
+    echo "✅ $branch is exempt from the issue-number rule"
+    ;;
+  *)
+    issue=$(echo "$branch" | grep -E '^(feature|fix|docs|refactor|chore|enhancement|test)/[0-9]+-' | sed -E 's|^[a-z]+/([0-9]+)-.*|\1|')
+    if [ -z "$issue" ]; then
+      echo ""
+      echo "❌ PUSH BLOCKED: '$branch' does not follow <type>/<issue>-<slug>."
+      echo "   Types: feature fix docs refactor chore enhancement test   e.g. feature/42-csv-export"
+      echo "   1. Create the issue first:  /new-issue <title> — <type> — <description>"
+      echo "   2. Create a worktree:       make worktree name=<issue>-<slug> [type=fix]"
+      exit 1
+    fi
+    if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+      if ! gh api "repos/$repo/issues/$issue" --silent 2>/dev/null; then
+        echo "❌ PUSH BLOCKED: issue #$issue does not exist in $repo. Create it first: /new-issue"
+        exit 1
+      fi
+      echo "✅ Issue #$issue exists"
+    else
+      echo "⚠️  gh not authenticated — skipped the issue-exists check (gh auth login)"
+    fi
+    ;;
+esac
+
+if [ -d .githooks/pre-push.d ]; then
+  for hook in .githooks/pre-push.d/*; do
+    [ -x "$hook" ] || continue
+    "$hook" "$@" || exit 1
+  done
+fi
+exit 0

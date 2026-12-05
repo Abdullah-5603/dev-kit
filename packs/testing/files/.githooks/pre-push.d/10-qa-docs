@@ -1,0 +1,11 @@
+#!/bin/sh
+# dev-kit testing pack — QA docs must match the registry before a push (make qa-docs-check).
+[ -f docs/testing/qa-module-registry.json ] || exit 0
+if ! command -v node >/dev/null 2>&1; then
+  echo "⚠️  node not found — skipped the QA docs check (run: make qa-docs-check)"
+  exit 0
+fi
+node scripts/kit/testing-qa-docs-check.mjs || {
+  echo "❌ PUSH BLOCKED: QA docs are out of date. Fix the problems above (rules: docs/testing/QA_MASTER_PLAN.md)."
+  exit 1
+}

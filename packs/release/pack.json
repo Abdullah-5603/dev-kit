@@ -1,0 +1,6 @@
+{
+  "name": "release",
+  "description": "SemVer releases: release branches, version bump across manifests, pre-release audit, dual-audience notes, ops ledger, hotfix + rollback rules",
+  "requires": ["workflow"],
+  "seedOnly": ["CHANGELOG.md", "docs/release/RELEASE_OPS_LEDGER.md"]
+}

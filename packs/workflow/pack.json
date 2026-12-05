@@ -1,0 +1,6 @@
+{
+  "name": "workflow",
+  "description": "Issue lifecycle with AI agent roles, GitHub Project board, worktree-per-issue, PR + review + merge procedures",
+  "requires": ["core"],
+  "seedOnly": ["docs/planning/ROADMAP.md"]
+}
