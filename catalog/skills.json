@@ -1,0 +1,72 @@
+{
+  "skill-creator": {
+    "repo": "anthropics/skills",
+    "path": "skills/skill-creator",
+    "ref": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "license": "Apache-2.0",
+    "description": "Create, improve and evaluate skills"
+  },
+  "mcp-builder": {
+    "repo": "anthropics/skills",
+    "path": "skills/mcp-builder",
+    "ref": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "license": "Apache-2.0",
+    "description": "Build MCP servers that give agents well-designed tools"
+  },
+  "webapp-testing": {
+    "repo": "anthropics/skills",
+    "path": "skills/webapp-testing",
+    "ref": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "license": "Apache-2.0",
+    "description": "Drive and test a local web app with Playwright"
+  },
+  "frontend-design": {
+    "repo": "anthropics/skills",
+    "path": "skills/frontend-design",
+    "ref": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "license": "Apache-2.0",
+    "description": "Intentional visual design for new or reshaped UI"
+  },
+  "github-actions-hardening": {
+    "repo": "github/awesome-copilot",
+    "path": "skills/github-actions-hardening",
+    "ref": "43a11657b19afaa96568f4736a14f80583b8f583",
+    "license": "MIT",
+    "description": "Security review of GitHub Actions workflows"
+  },
+  "sql-code-review": {
+    "repo": "github/awesome-copilot",
+    "path": "skills/sql-code-review",
+    "ref": "43a11657b19afaa96568f4736a14f80583b8f583",
+    "license": "MIT",
+    "description": "SQL review: injection, performance, maintainability"
+  },
+  "refactor": {
+    "repo": "github/awesome-copilot",
+    "path": "skills/refactor",
+    "ref": "43a11657b19afaa96568f4736a14f80583b8f583",
+    "license": "MIT",
+    "description": "Behaviour-preserving refactoring"
+  },
+  "test-gap-audit": {
+    "repo": "github/awesome-copilot",
+    "path": "skills/test-gap-audit",
+    "ref": "43a11657b19afaa96568f4736a14f80583b8f583",
+    "license": "MIT",
+    "description": "Read-only audit for missing or weak tests"
+  },
+  "prd": {
+    "repo": "github/awesome-copilot",
+    "path": "skills/prd",
+    "ref": "43a11657b19afaa96568f4736a14f80583b8f583",
+    "license": "MIT",
+    "description": "Product requirements documents"
+  },
+  "multi-stage-dockerfile": {
+    "repo": "github/awesome-copilot",
+    "path": "skills/multi-stage-dockerfile",
+    "ref": "43a11657b19afaa96568f4736a14f80583b8f583",
+    "license": "MIT",
+    "description": "Optimised multi-stage Dockerfiles"
+  }
+}

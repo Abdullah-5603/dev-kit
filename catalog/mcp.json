@@ -1,0 +1,27 @@
+{
+  "context7": {
+    "description": "Current library and framework documentation for agents",
+    "env": [],
+    "server": { "type": "stdio", "command": "npx", "args": ["-y", "@upstash/context7-mcp"] }
+  },
+  "playwright": {
+    "description": "Browser automation: open pages, click, read, screenshot",
+    "env": [],
+    "server": { "type": "stdio", "command": "npx", "args": ["-y", "@playwright/mcp@latest"] }
+  },
+  "github": {
+    "description": "GitHub's remote MCP server (prefer the gh CLI for routine issue and PR work)",
+    "env": ["GITHUB_PERSONAL_ACCESS_TOKEN"],
+    "server": { "type": "http", "url": "https://api.githubcopilot.com/mcp/", "headers": { "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}" } }
+  },
+  "figma": {
+    "description": "Figma's remote MCP server: design context for implementing mockups (sign in on first use)",
+    "env": [],
+    "server": { "type": "http", "url": "https://mcp.figma.com/mcp" }
+  },
+  "sentry": {
+    "description": "Sentry's remote MCP server: errors and traces (sign in on first use)",
+    "env": [],
+    "server": { "type": "http", "url": "https://mcp.sentry.dev/mcp" }
+  }
+}

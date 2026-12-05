@@ -121,5 +121,6 @@ why and move it to `Refinement`.
 Agents: **business-analyst** (Refinement spec), **product-owner** (Refinement stories, priority,
 `docs/planning/ROADMAP.md`), **ui-designer** (Design mockups for `needs-design` issues; never picks),
 **solutions-architect** (Arch Review, ADRs in
-`docs/architecture/ADR-NNN-<slug>.md`), **developer** (implementation + tests). Stack packs may add
-specialised developers.
+`docs/architecture/ADR-NNN-<slug>.md`), **developer** (implementation + tests), **orchestrator** (Batch
+mode of `/ship-issue`: ≤ 2 front halves at once, one merge at a time, sync once per wave; stops
+for the owner). Stack packs may add specialised developers.

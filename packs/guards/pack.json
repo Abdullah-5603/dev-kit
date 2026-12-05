@@ -1,0 +1,6 @@
+{
+  "name": "guards",
+  "description": "Safety hooks for AI agents in Claude Code and Copilot: a tool guardian for dangerous shell commands and a secret scanner for file writes",
+  "requires": ["core"],
+  "seedOnly": []
+}

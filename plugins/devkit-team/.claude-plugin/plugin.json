@@ -1,0 +1,18 @@
+{
+  "name": "devkit-team",
+  "version": "0.3.0",
+  "description": "AI team roles for an issue-to-release workflow: business analyst, product owner, UI designer, architect, developer, QA, DevOps, security and orchestrator, plus the DevOps skill",
+  "author": {
+    "name": "dev-kit contributors"
+  },
+  "homepage": "https://github.com/joresa/dev-kit",
+  "repository": "https://github.com/joresa/dev-kit",
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "workflow",
+    "qa",
+    "devops",
+    "security"
+  ]
+}
