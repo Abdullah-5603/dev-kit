@@ -115,7 +115,8 @@ d="$WORK/hubopt"
 if "$KIT" init "$d" --name "Hub Opt" --repo test-owner/hub-opt --hub artifact > /dev/null 2>&1; then
   check "--hub artifact recorded" test "$(jq -r .vars.HUB_TARGET "$d/.kit/kit.json")" = artifact
 else bad "init --hub artifact"; fi
-check "--hub rejects unknown targets" bash -c '! "$0" init "$1" --name X --repo a/b --hub ftp' "$KIT" "$WORK/hubbad"
+rejects_bad_hub() { ! "$KIT" init "$WORK/hubbad" --name X --repo a/b --hub ftp; }
+check "--hub rejects unknown targets" rejects_bad_hub
 
 echo "▶ privacy scan"
 scan_paths=("$ROOT/packs" "$ROOT/docs" "$ROOT/README.md" "$ROOT/bin")
