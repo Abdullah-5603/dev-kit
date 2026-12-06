@@ -245,10 +245,14 @@ step_done() { # step_done <project> <check> — exit 0 when done; 2 when the kit
     board)  [[ -n "$(jq -r '.vars.BOARD_NUMBER // empty' "$proj/.kit/kit.json")" ]] ;;
     make-vars)
       command -v make >/dev/null 2>&1 || return 1
+      # a temp makefile instead of --eval: macOS ships make 3.81, which lacks --eval
+      local probe; probe="$(mktemp)"
+      # shellcheck disable=SC2016 # $($*) is make syntax, expanded by make
+      printf 'kit-var-%%: ; @printf "%%s" "$($*)"\n' > "$probe"
       for v in CHECK_CMD TEST_CMD; do
-        # shellcheck disable=SC2016 # $($*) is make syntax, expanded by make
-        [[ -n "$(make -s -C "$proj" --eval 'kit-var-%: ; @printf "%s" "$($*)"' "kit-var-$v" 2>/dev/null)" ]] || return 1
-      done ;;
+        [[ -n "$(make -s -C "$proj" -f Makefile -f "$probe" "kit-var-$v" 2>/dev/null)" ]] || { rm -f "$probe"; return 1; }
+      done
+      rm -f "$probe" ;;
     *) return 2 ;;
   esac
 }
