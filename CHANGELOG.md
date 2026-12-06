@@ -3,6 +3,18 @@
 All notable changes to dev-kit. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning: [SemVer](https://semver.org/).
 
+## [0.3.1] — unreleased
+
+### Fixed
+- **A new project can publish its first commit.** The core pre-push hook refused every push of
+  the default branch, including the first one to an empty remote, so the only way to bootstrap a
+  repository was `--no-verify`. The first push is now allowed when the remote does not have the
+  default branch yet, and refused every time after that.
+- **The pre-push rules follow the refs being pushed, not the branch checked out.** Pushing a
+  work branch onto the default branch (`git push origin <branch>:main`) is refused, the default
+  branch cannot be deleted, and tags and deletions of merged work branches go through from any
+  branch. Pack hooks in `.githooks/pre-push.d/` now receive the pushed refs on stdin.
+
 ## [0.3.0] — unreleased
 
 ### Added
