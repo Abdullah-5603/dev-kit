@@ -12,7 +12,8 @@
 #  6. AI setup: Copilot mirrors, `kit skills` from a local source repo, `kit mcp`, catalogs
 #  7. Claude Code plugin marketplace is valid and up to date with the packs
 #  8. pre-push hook: bootstrap push of the default branch allowed once, refused afterwards
-#  9. privacy scan: no email addresses, GitHub Project IDs or private terms in shipped content
+#  9. repo-setup against a fake gh: dry run, apply, idempotence, hand-made rules kept, doctor
+# 10. privacy scan: no email addresses, GitHub Project IDs or private terms in shipped content
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -216,6 +217,113 @@ check "later push of the default branch itself is refused" no_push origin main
 check "deleting a merged work branch from the default branch is allowed" push origin --delete feature/1-demo
 check "the remote default branch still holds only the bootstrap commit" \
   test "$(git -C "$remote" rev-list --count refs/heads/main)" = 1
+
+echo "▶ repo-setup (workflow pack, stubbed gh)"
+# A fake `gh` keeps the "GitHub" state in files and a local bare repository is the remote, so the
+# whole flow (create, first push, merge settings, ruleset) runs offline. Every call is logged.
+d="$WORK/reposetup"; state="$WORK/gh-state"; fake="$WORK/fakegh"
+mkdir -p "$state" "$fake"
+git init -q --bare "$state/remote.git"
+cat > "$fake/gh" <<'GH'
+#!/usr/bin/env bash
+# Test double for the GitHub CLI: only the calls workflow-repo.sh and kit doctor make.
+set -euo pipefail
+S="$FAKE_GH_STATE"
+echo "$*" >> "$S/log"
+not_found() { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+case "$1" in
+  auth) exit 0 ;;
+  config) echo https; exit 0 ;;
+  repo) [[ "$2" == create ]] && { touch "$S/repo"; exit 0; } ;;
+  api)
+    shift; method=GET; path=""; jqf=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        -X) method="$2"; shift 2 ;;
+        --input) shift 2 ;;
+        --jq) jqf="$2"; shift 2 ;;
+        *) path="$1"; shift ;;
+      esac
+    done
+    out=""
+    case "$method $path" in
+      "GET repos/"*/rulesets\?*)
+        [[ -f "$S/repo" ]] || not_found
+        if [[ -f "$S/ruleset.json" ]]; then out="$(jq -c '[{id: 1, name: .name}]' "$S/ruleset.json")"; else out='[]'; fi ;;
+      "GET repos/"*/rulesets/1) out="$(cat "$S/ruleset.json")" ;;
+      "POST repos/"*/rulesets|"PUT repos/"*/rulesets/1)
+        [[ ! -f "$S/plan-refusal" ]] || { echo "gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)" >&2; exit 1; }
+        cat > "$S/ruleset.json"; out='{}' ;;
+      "GET repos/"*/rules/branches/*)
+        if [[ -f "$S/ruleset.json" ]]; then out="$(jq -c '.rules' "$S/ruleset.json")"; else out='[]'; fi ;;
+      "GET repos/"*/branches/*) out='{"protected": false}' ;;
+      "PATCH repos/"*) cat > "$S/merge.json"; out='{}' ;;
+      "GET repos/"*)
+        [[ -f "$S/repo" ]] || not_found
+        squash_only=false; [[ ! -f "$S/merge.json" ]] || squash_only=true
+        out="$(jq -n --arg url "$S/remote.git" --argjson so "$squash_only" \
+          '{private: true, clone_url: $url, ssh_url: $url, allow_squash_merge: true, allow_merge_commit: ($so | not), allow_rebase_merge: ($so | not)}')" ;;
+      *) echo "fake gh: unexpected api call: $method $path" >&2; exit 1 ;;
+    esac
+    if [[ -n "$jqf" ]]; then jq -r "$jqf" <<<"$out"; else printf '%s\n' "$out"; fi
+    exit 0 ;;
+esac
+echo "fake gh: unexpected call: $*" >&2; exit 1
+GH
+chmod +x "$fake/gh"
+"$KIT" init "$d" --name "Repo Setup" --repo test-owner/repo-setup --packs workflow,cicd-actions > "$WORK/reposetup-init.log" 2>&1
+check "kit init names repo-setup as the next step" grep -q 'make repo-setup' "$WORK/reposetup-init.log"
+(cd "$d" && git add -A && git commit -qm "chore: initial commit")
+rs() { (cd "$d" && PATH="$fake:$PATH" FAKE_GH_STATE="$state" make --no-print-directory repo-setup "$@") > "$WORK/rs.log" 2>&1; }
+no_rs() { ! rs "$@"; }
+writes() { grep -cE '^(repo create|api .*-X (POST|PUT|PATCH))' "$state/log" || true; }
+ruleset() { jq -e "$1" "$state/ruleset.json"; }
+
+check "dry run succeeds" rs
+check "dry run announces all five changes" test "$(grep -c '^• would ' "$WORK/rs.log")" = 5
+check "dry run changes nothing on GitHub" test "$(writes)" = 0
+check "dry run adds no remote" test -z "$(git -C "$d" remote)"
+
+check "apply succeeds" rs apply=1
+check "apply created the repository" test -f "$state/repo"
+check "apply pushed the first commit" git -C "$state/remote.git" rev-parse --verify -q refs/heads/main
+check "apply made squash the only merge method" \
+  jq -e '.allow_squash_merge and (.allow_merge_commit | not) and (.allow_rebase_merge | not)' "$state/merge.json"
+check "ruleset is active on the default branch" \
+  ruleset '.enforcement == "active" and .conditions.ref_name.include == ["~DEFAULT_BRANCH"]'
+check "ruleset requires a pull request, forbids force-push and deletion" \
+  ruleset '[.rules[].type] | index("pull_request") != null and index("non_fast_forward") != null and index("deletion") != null'
+check "ruleset requires the CI result check" \
+  ruleset '[.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] == ["CI result"]'
+check "ruleset asks for 0 approvals by default" \
+  ruleset '[.rules[] | select(.type == "pull_request")][0].parameters.required_approving_review_count == 0'
+
+before="$(writes)"
+check "second apply succeeds" rs apply=1
+check "second apply reports nothing to do" grep -q '^Nothing to do' "$WORK/rs.log"
+check "second apply writes nothing" test "$(writes)" = "$before"
+
+# Somebody tightens the ruleset by hand: another required check, code-owner review, an extra rule.
+jq '(.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks) += [{context: "Extra"}]
+    | (.rules[] | select(.type == "pull_request") | .parameters.require_code_owner_review) = true
+    | .rules += [{type: "required_linear_history"}]' "$state/ruleset.json" > "$state/r.tmp" && mv "$state/r.tmp" "$state/ruleset.json"
+check "hand-made additions count as in place" bash -c "cd '$d' && PATH='$fake:$PATH' FAKE_GH_STATE='$state' make --no-print-directory repo-setup | grep -q '^Nothing to do'"
+check "reviews=2 applies" rs apply=1 reviews=2
+check "reviews=2 is recorded" ruleset '[.rules[] | select(.type == "pull_request")][0].parameters.required_approving_review_count == 2'
+check "the update kept the extra required check" \
+  ruleset '[.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | sort == ["CI result", "Extra"]'
+check "the update kept code-owner review and the extra rule" \
+  ruleset '([.rules[] | select(.type == "pull_request")][0].parameters.require_code_owner_review == true) and ([.rules[].type] | index("required_linear_history") != null)'
+check "a later run without reviews= keeps the count" rs apply=1
+check "… and reports nothing to do" grep -q '^Nothing to do' "$WORK/rs.log"
+
+check "kit doctor reports the protected branch" bash -c "PATH='$fake:$PATH' FAKE_GH_STATE='$state' '$KIT' doctor --project '$d' 2>&1 | grep -q 'main is protected on GitHub'"
+rm "$state/ruleset.json"
+check "kit doctor warns about an unprotected branch" bash -c "PATH='$fake:$PATH' FAKE_GH_STATE='$state' '$KIT' doctor --project '$d' 2>&1 | grep -q 'not protected on GitHub'"
+touch "$state/plan-refusal"
+check "a plan refusal stops the run" no_rs apply=1
+check "… and says why" grep -q 'needs a paid GitHub plan' "$WORK/rs.log"
+check "bad option values are rejected" no_rs reviews=many
 
 echo "▶ privacy scan"
 scan_paths=("$ROOT/packs" "$ROOT/docs" "$ROOT/README.md" "$ROOT/bin" "$ROOT/catalog" "$ROOT/plugins" "$ROOT/tools" "$ROOT/.claude-plugin")

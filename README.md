@@ -15,6 +15,9 @@ git clone https://github.com/joresa/dev-kit ~/dev-kit
   --packs workflow,agents,testing,db-safety,guards,cicd-actions,release,hub \
   --mcp context7,playwright --skills skill-creator
 cd my-app && make help
+git add -A && git commit -m "chore: initial commit"
+make repo-setup            # dry run: what it would create and protect on GitHub
+make repo-setup apply=1    # repository, first push, branch protection
 ```
 
 ## What you get
@@ -37,7 +40,7 @@ flowchart LR
 | Pack | What it adds |
 |---|---|
 | **core** (always) | One set of AI instructions for Claude Code, GitHub Copilot and other agents (`CLAUDE.md` = `.github/copilot-instructions.md` = `AGENTS.md`, sync enforced); agents, skills and rules authored once and mirrored for Copilot (`make ai-sync`); git hooks (no commits to `main`, issue-numbered branches); the `make check \| test \| e2e` contract |
-| **workflow** | The issue lifecycle above with three lanes (full, fast-track, express) and an owner-gated Design stage for UI work; agent roles (Business Analyst, Product Owner, UI Designer, Solutions Architect, Developer); `/new-issue`, `/ship-issue` (issue → merged PR, end to end), `/code-review`, `/security-review`, `/write-pr`, `/dev-summary`, `/sprint-plan`; GitHub Project board setup and sync; one-worktree-per-issue tooling |
+| **workflow** | The issue lifecycle above with three lanes (full, fast-track, express) and an owner-gated Design stage for UI work; agent roles (Business Analyst, Product Owner, UI Designer, Solutions Architect, Developer); `/new-issue`, `/ship-issue` (issue → merged PR, end to end), `/code-review`, `/security-review`, `/write-pr`, `/dev-summary`, `/sprint-plan`; GitHub Project board setup and sync; `make repo-setup` for the GitHub side (repository, first push, a ruleset that protects the default branch); one-worktree-per-issue tooling |
 | **agents** | More of the AI team: DevOps Engineer and Security Expert agents, the `devops` skill (deploys, migrations on deploy, env vars, rollback, new-provider checklist), a domain-specialist agent and content skill for you to fill in, `/new-agent` and `/new-skill` |
 | **testing** | QA Engineer agent, `/write-gherkin`, `/write-e2e`; per-module QA docs with append-only scenario IDs; a checker that keeps docs, Gherkin and E2E specs in step; the E2E gate before QA |
 | **db-safety** | A Claude Code / Copilot hook that blocks destructive database commands across common stacks; the expand-contract migration protocol and review checklist |
@@ -104,7 +107,7 @@ against the code, and reference pages, all in one place, reviewed in PRs like co
 | `kit init <dir> --name … --repo owner/repo [--packs …] [--board N]` | Installs into a new or existing repository |
 | `kit add <pack>` | Adds a pack (and its dependencies) to an installed project |
 | `kit update` | Brings in newer pack files. Your edits are kept, and conflicts are written as `*.kit-new` |
-| `kit doctor` | Checks tools, instruction sync, Copilot mirrors, placeholders and hooks |
+| `kit doctor` | Checks tools, instruction sync, Copilot mirrors, placeholders and hooks, and whether the default branch is protected on GitHub |
 | `kit skills list \| add \| update \| remove <name>` | Third-party skills, fetched from their repository at a pinned commit |
 | `kit mcp list \| add <name>` | Adds MCP servers to `.mcp.json` (`kit init --mcp` does it at install) |
 

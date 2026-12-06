@@ -82,6 +82,8 @@ why and move it to `Refinement`.
   project has no CI, the output of `make check && make test && make e2e` run at the head SHA is
   quoted in the PR instead. A green run on an older commit is not evidence.
 - Squash-merge; never bypass branch protection (`--admin`). Never push to a branch after it merged.
+  The protection is a ruleset on `{{DEFAULT_BRANCH}}` created by `make repo-setup` (dry run;
+  `apply=1` to make the changes). An agent runs the dry run freely and asks before `apply=1`.
 
 ### After a merge — keep the board and the disk honest
 

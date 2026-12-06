@@ -98,6 +98,7 @@ comment explaining why and moves it back to `Refinement`.
 |---|---|
 | No work without an issue; branch `<type>/<issue>-<slug>` | pre-push hook (core pack) |
 | No commits on `{{DEFAULT_BRANCH}}` | pre-commit hook (core pack) |
+| `{{DEFAULT_BRANCH}}` changes only by pull request, with CI green; no force-push, no deletion | GitHub ruleset set by `make repo-setup` (a local hook can be skipped, the server cannot) |
 | A `needs-design` issue leaves Design only with the owner's recorded pick | `make board-status` (`decided=1`), `/ship-issue` stop condition |
 | The UI matches the accepted mockup, or the deviation has an owner note | `/code-review` (HIGH finding H10) |
 | Tests cover every acceptance criterion | `/code-review` (HIGH finding) |
@@ -152,6 +153,7 @@ at step 3 until the owner picks; re-run it after the pick and it continues.
 
 | Command | Does |
 |---|---|
+| `make repo-setup` / `make repo-setup apply=1` | shows / makes the GitHub side: creates the repository (private unless `visibility=public`), pushes the first commit, makes squash the only merge method and protects `{{DEFAULT_BRANCH}}` with a ruleset (`reviews=<n>` approvals, default 0). Changes only what differs, so it is safe to run again |
 | `make board-setup` | creates the board (if none), sets the 10 statuses, creates the labels; on a board that has cards it only *adds* a missing status, keeping existing option ids when the API allows it, else tells you to add it by hand |
 | `make board-status issue=42` / `… status="In Progress"` | shows / moves one card (`decided=1` to leave `Design`) |
 | `make board-sync` / `make board-sync-apply` | finds / fixes cards that lag behind closed issues; epics follow their children |
