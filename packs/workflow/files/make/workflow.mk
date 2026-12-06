@@ -1,14 +1,15 @@
 # dev-kit workflow targets — managed by dev-kit (`kit update` replaces this file).
-# Scripts: scripts/kit/workflow-board.sh, scripts/kit/workflow-worktree.sh (need gh + jq).
+# Scripts: scripts/kit/workflow-board.sh, workflow-worktree.sh, workflow-repo.sh (need gh + jq).
 
 WF_BOARD    := bash scripts/kit/workflow-board.sh
 WF_WORKTREE := bash scripts/kit/workflow-worktree.sh
+WF_REPO     := bash scripts/kit/workflow-repo.sh
 
 # Housekeeping steps `make cleanup` / `make cleanup-apply` run. Other packs append theirs with +=.
 KIT_CLEANUP_DRY   += worktree-sync board-sync
 KIT_CLEANUP_APPLY += worktree-sync-apply board-sync-apply
 
-.PHONY: worktree worktree-sync worktree-sync-apply board-setup board-status board-sync board-sync-apply cleanup cleanup-apply
+.PHONY: repo-setup worktree worktree-sync worktree-sync-apply board-setup board-status board-sync board-sync-apply cleanup cleanup-apply
 
 worktree: ## One worktree per issue: name=<issue>-<slug> [type=feature|fix|docs|refactor|chore|enhancement|test]
 	@if [ -z "$(name)" ]; then echo "usage: make worktree name=<issue>-<slug> [type=fix]"; exit 1; fi
@@ -19,6 +20,9 @@ worktree-sync: ## List worktrees whose PR merged and tree is clean — removable
 
 worktree-sync-apply: ## Remove merged, clean worktrees and their local branches
 	@$(WF_WORKTREE) sync --apply
+
+repo-setup: ## Create the GitHub repository, push the first commit, protect the default branch (dry run; apply=1 [visibility=public] [reviews=<n>])
+	@$(WF_REPO) setup $(if $(apply),--apply,) $(if $(visibility),--visibility $(visibility),) $(if $(reviews),--reviews $(reviews),)
 
 board-setup: ## Create/verify the GitHub Project board, its 10 lifecycle statuses and the labels [force=1]
 	@$(WF_BOARD) setup $(if $(force),--force,)

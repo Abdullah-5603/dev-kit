@@ -3,6 +3,19 @@
 All notable changes to dev-kit. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning: [SemVer](https://semver.org/).
 
+## [0.4.0] — unreleased
+
+### Added
+- **`make repo-setup` (workflow pack): the server-side half of the gates.** It creates the GitHub
+  repository if it is missing (private unless `visibility=public`), adds `origin`, pushes the
+  first commit, makes squash the only merge method and puts a ruleset on the default branch:
+  changes only by pull request, no force-push, no deletion, and the `CI result` check required
+  when the project has the cicd-actions workflow. It is a dry run unless `apply=1`, changes only
+  what differs, and keeps rules, required checks and approval counts added by hand.
+- **`kit doctor` reports whether the default branch is protected on GitHub** (when `gh` is
+  authenticated). It is advisory and does not change doctor's exit status.
+- `kit init` names `make repo-setup` as the next step when the workflow pack is installed.
+
 ## [0.3.1] — unreleased
 
 ### Fixed

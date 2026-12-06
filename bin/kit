@@ -284,6 +284,9 @@ cmd_init() {
   info ""
   info "✅ Installed: ${ordered[*]}"
   info "Next: cd $dir && make help"
+  if [[ -f "$dir/scripts/kit/workflow-repo.sh" ]]; then
+    info "      GitHub side (repository, first push, branch protection): commit, then 'make repo-setup' (dry run) and 'make repo-setup apply=1'."
+  fi
   [[ -z "$board" ]] && info "      No --board given: run 'make board-setup' (workflow pack) to create the GitHub Project."
   return 0
 }
@@ -322,6 +325,30 @@ cmd_update() {
   fi
 }
 
+# Advisory: the default branch should be protected on GitHub, because local hooks can be skipped.
+# Needs an authenticated gh; says nothing otherwise. Never changes doctor's exit status: a
+# private repository on a free plan cannot be protected, and that is not an install problem.
+doctor_branch_protection() {
+  local dir="$1" repo branch rules hint=""
+  command -v gh >/dev/null 2>&1 || return 0
+  gh auth status >/dev/null 2>&1 || return 0
+  repo="$(jq -r '.vars.GITHUB_REPO // empty' "$dir/.kit/kit.json")"
+  branch="$(jq -r '.vars.DEFAULT_BRANCH // "main"' "$dir/.kit/kit.json")"
+  [[ "$repo" == */* ]] || return 0
+  [[ -f "$dir/scripts/kit/workflow-repo.sh" ]] && hint=" (run: make repo-setup)"
+  if ! gh api "repos/$repo" >/dev/null 2>&1; then
+    warn "$repo is not on GitHub yet, or gh cannot see it$hint"; return 0
+  fi
+  rules="$(gh api "repos/$repo/rules/branches/$branch" 2>/dev/null || echo '[]')"
+  if jq -e 'map(.type) | index("pull_request") != null' <<<"$rules" >/dev/null 2>&1 \
+     || [[ "$(gh api "repos/$repo/branches/$branch" --jq .protected 2>/dev/null || true)" == true ]]; then
+    info "✅ $branch is protected on GitHub"
+  else
+    warn "$branch is not protected on GitHub: a push with --no-verify would land$hint"
+  fi
+  return 0
+}
+
 cmd_doctor() {
   local dir; dir="$(project_dir "$@")"
   local ok=0
@@ -345,6 +372,7 @@ cmd_doctor() {
     if node "$dir/scripts/kit/core-ai-sync.mjs" --root "$dir" --check >/dev/null 2>&1; then info "✅ Copilot copies of .claude/ agents, skills and rules in sync"
     else warn "Copilot copies of .claude/ agents, skills or rules are stale (run: make ai-sync)"; ok=1; fi
   fi
+  doctor_branch_protection "$dir"
   info "kit version: $(jq -r .kitVersion "$dir/.kit/kit.json") · packs: $(jq -r '.packs | join(", ")' "$dir/.kit/kit.json")"
   return $ok
 }
