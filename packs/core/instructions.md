@@ -23,7 +23,9 @@ Claude Code, Copilot CLI and VS Code); secrets in it are `${VAR}` references, ne
 - **Issue first.** No work without a GitHub issue. Branches are `<type>/<issue>-<slug>`
   (`feature`, `fix`, `docs`, `refactor`, `chore`, `enhancement`, `test`); `release/v*` and
   `hotfix/*` are exempt. The pre-push hook enforces this.
-- **Never commit to or push `{{DEFAULT_BRANCH}}`.** Everything lands through a pull request.
+- **Never commit to or push `{{DEFAULT_BRANCH}}`.** Everything lands through a pull request. The one
+  exception is the bootstrap: the first commit of a new repository and its first push to a remote
+  that has no `{{DEFAULT_BRANCH}}` yet, which the hooks allow once.
 - **One issue, one branch, one PR.** Never mix two issues in one branch.
 - **The three commands.** `make check` (lint + typecheck) before every commit, `make test`
   before every PR, `make e2e` for end-to-end. Each project sets `CHECK_CMD`, `TEST_CMD` and

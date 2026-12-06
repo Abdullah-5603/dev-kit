@@ -1,49 +1,86 @@
 #!/bin/sh
-# dev-kit core — runs before every push.
-#  1. Never push the default branch directly.
+# dev-kit core — runs before every push. Each pushed ref is checked (git lists them on stdin as
+# "<local ref> <local sha> <remote ref> <remote sha>"), so the rules hold whichever branch is
+# checked out and whatever refspec is used.
+#  1. Never push the default branch directly. One exception: the first push to a remote that
+#     does not have it yet, so a new repository can publish its bootstrap commit.
 #  2. Work branches carry the issue number: <type>/<issue>-<slug>.
-#     Exempt: release/v*, hotfix/*.
+#     Exempt: release/v*, hotfix/*. Tags and deletions of work branches are not checked.
 #  3. The issue must exist on GitHub (checked when `gh` is authenticated).
-#  4. Pack hooks in .githooks/pre-push.d/ run in order.
+#  4. Pack hooks in .githooks/pre-push.d/ run in order (same arguments, same stdin).
 
-branch=$(git rev-parse --abbrev-ref HEAD)
 repo="{{GITHUB_REPO}}"
+default="{{DEFAULT_BRANCH}}"
 
-if [ "$branch" = "{{DEFAULT_BRANCH}}" ]; then
-  echo "❌ Cannot push '{{DEFAULT_BRANCH}}' directly. Open a pull request from a branch."
-  exit 1
-fi
+# A terminal on stdin means the hook was run by hand: there are no refs to read.
+if [ -t 0 ]; then refs=""; else refs=$(cat); fi
 
-case "$branch" in
-  release/v*|hotfix/*)
-    echo "✅ $branch is exempt from the issue-number rule"
-    ;;
-  *)
-    issue=$(echo "$branch" | grep -E '^(feature|fix|docs|refactor|chore|enhancement|test)/[0-9]+-' | sed -E 's|^[a-z]+/([0-9]+)-.*|\1|')
-    if [ -z "$issue" ]; then
-      echo ""
-      echo "❌ PUSH BLOCKED: '$branch' does not follow <type>/<issue>-<slug>."
-      echo "   Types: feature fix docs refactor chore enhancement test   e.g. feature/42-csv-export"
-      echo "   1. Create the issue first:  /new-issue <title> — <type> — <description>"
-      echo "   2. Create a worktree:       make worktree name=<issue>-<slug> [type=fix]"
+is_zero() { case "$1" in *[!0]*) return 1 ;; *) return 0 ;; esac; }
+
+gh_ready=""
+gh_ok() {
+  if [ -z "$gh_ready" ]; then
+    if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then gh_ready=yes; else gh_ready=no; fi
+  fi
+  [ "$gh_ready" = yes ]
+}
+
+while read -r _ local_sha remote_ref remote_sha; do
+  [ -n "$remote_ref" ] || continue
+  case "$remote_ref" in
+    refs/heads/*) branch=${remote_ref#refs/heads/} ;;
+    *) continue ;;
+  esac
+
+  if [ "$branch" = "$default" ]; then
+    if is_zero "$local_sha"; then
+      echo "❌ PUSH BLOCKED: '$default' cannot be deleted."
       exit 1
     fi
-    if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-      if ! gh api "repos/$repo/issues/$issue" --silent 2>/dev/null; then
-        echo "❌ PUSH BLOCKED: issue #$issue does not exist in $repo. Create it first: /new-issue"
+    if is_zero "$remote_sha"; then
+      echo "✅ First push of '$default' (the remote does not have it yet): allowed once, to bootstrap the repository"
+      continue
+    fi
+    echo "❌ Cannot push '$default' directly. Open a pull request from a branch."
+    exit 1
+  fi
+
+  # Deleting a work branch (cleanup after a merge) needs no issue.
+  if is_zero "$local_sha"; then continue; fi
+
+  case "$branch" in
+    release/v*|hotfix/*)
+      echo "✅ $branch is exempt from the issue-number rule"
+      ;;
+    *)
+      issue=$(echo "$branch" | grep -E '^(feature|fix|docs|refactor|chore|enhancement|test)/[0-9]+-' | sed -E 's|^[a-z]+/([0-9]+)-.*|\1|')
+      if [ -z "$issue" ]; then
+        echo ""
+        echo "❌ PUSH BLOCKED: '$branch' does not follow <type>/<issue>-<slug>."
+        echo "   Types: feature fix docs refactor chore enhancement test   e.g. feature/42-csv-export"
+        echo "   1. Create the issue first:  /new-issue <title> — <type> — <description>"
+        echo "   2. Create a worktree:       make worktree name=<issue>-<slug> [type=fix]"
         exit 1
       fi
-      echo "✅ Issue #$issue exists"
-    else
-      echo "⚠️  gh not authenticated — skipped the issue-exists check (gh auth login)"
-    fi
-    ;;
-esac
+      if gh_ok; then
+        if ! gh api "repos/$repo/issues/$issue" --silent 2>/dev/null; then
+          echo "❌ PUSH BLOCKED: issue #$issue does not exist in $repo. Create it first: /new-issue"
+          exit 1
+        fi
+        echo "✅ Issue #$issue exists"
+      else
+        echo "⚠️  gh not authenticated — skipped the issue-exists check (gh auth login)"
+      fi
+      ;;
+  esac
+done <<EOF
+$refs
+EOF
 
 if [ -d .githooks/pre-push.d ]; then
   for hook in .githooks/pre-push.d/*; do
     [ -x "$hook" ] || continue
-    "$hook" "$@" || exit 1
+    printf '%s\n' "$refs" | "$hook" "$@" || exit 1
   done
 fi
 exit 0

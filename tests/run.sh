@@ -11,7 +11,8 @@
 #  5. `kit add` pulls in dependencies
 #  6. AI setup: Copilot mirrors, `kit skills` from a local source repo, `kit mcp`, catalogs
 #  7. Claude Code plugin marketplace is valid and up to date with the packs
-#  8. privacy scan: no email addresses, GitHub Project IDs or private terms in shipped content
+#  8. pre-push hook: bootstrap push of the default branch allowed once, refused afterwards
+#  9. privacy scan: no email addresses, GitHub Project IDs or private terms in shipped content
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -182,6 +183,39 @@ if [[ -f "$ROOT/.claude-plugin/marketplace.json" ]]; then
     check "claude plugin validate ." claude plugin validate "$ROOT"
   fi
 fi
+
+echo "▶ pre-push hook"
+# A local bare repository stands in for GitHub. `gh` is hidden so the issue-exists check
+# (which needs the network) is skipped the same way on every machine.
+d="$WORK/push"; remote="$WORK/push-remote.git"
+"$KIT" init "$d" --name "Push Test" --repo test-owner/push-test > /dev/null 2>&1
+git init -q --bare "$remote"
+nogh="$WORK/nogh"; mkdir -p "$nogh"
+for t in git sh sed grep cat node env dirname basename; do
+  p="$(command -v "$t" || true)"; [[ -z "$p" ]] || ln -sf "$p" "$nogh/$t"
+done
+push() { (cd "$d" && PATH="$nogh" git push "$@") > "$WORK/push.log" 2>&1; }
+no_push() { ! push "$@"; }
+(
+  cd "$d"
+  git remote add origin "$remote"
+  git add -A && git commit -qm "chore: initial commit"
+)
+check "first push of the default branch to an empty remote is allowed" push -u origin main
+check "the bootstrap commit reached the remote" git -C "$remote" rev-parse --verify -q refs/heads/main
+(cd "$d" && git checkout -q -b feature/1-demo && git commit -q --allow-empty -m "feat: demo")
+check "issue-numbered branch is pushed" push -u origin feature/1-demo
+check "later push of the default branch from another branch is refused" no_push origin feature/1-demo:main
+check "deleting the default branch is refused" no_push origin --delete main
+(cd "$d" && git checkout -q -b scratch)
+check "branch without an issue number is refused" no_push origin scratch
+(cd "$d" && git tag v0.0.1)
+check "a tag is pushed without a branch check" push origin v0.0.1
+(cd "$d" && git checkout -q main && git reset -q --hard feature/1-demo)
+check "later push of the default branch itself is refused" no_push origin main
+check "deleting a merged work branch from the default branch is allowed" push origin --delete feature/1-demo
+check "the remote default branch still holds only the bootstrap commit" \
+  test "$(git -C "$remote" rev-list --count refs/heads/main)" = 1
 
 echo "▶ privacy scan"
 scan_paths=("$ROOT/packs" "$ROOT/docs" "$ROOT/README.md" "$ROOT/bin" "$ROOT/catalog" "$ROOT/plugins" "$ROOT/tools" "$ROOT/.claude-plugin")
