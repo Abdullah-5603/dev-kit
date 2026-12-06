@@ -1,0 +1,8 @@
+[
+  { "id": "commands", "check": "make-vars",
+    "text": "Set the three make commands (`CHECK_CMD`, `TEST_CMD`, `E2E_CMD`) in the `Makefile`, or add a stack pack that sets them." },
+  { "id": "commit", "check": "commit",
+    "text": "Commit the installed files: `git add -A && git commit -m \"chore: install dev-kit\"`." },
+  { "id": "repository", "check": "remote",
+    "text": "Create the repository and push `{{DEFAULT_BRANCH}}`: `gh repo create {{GITHUB_REPO}} --source . --push`. Then protect `{{DEFAULT_BRANCH}}` in the repository settings: pull request required, CI passing." }
+]
