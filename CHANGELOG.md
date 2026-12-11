@@ -3,17 +3,105 @@
 All notable changes to dev-kit. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning: [SemVer](https://semver.org/).
 
-## [0.3.1] — unreleased
+## [0.10.0] — unreleased
 
 ### Added
 - **Day-one checklist.** `kit init` ends by printing an ordered list of first steps (set the make
   commands, commit, create and protect the repository, `make board-setup`, `/new-issue`,
   `/ship-issue`) and installs it as `docs/FIRST_STEPS.md`. Packs ship their steps in
-  `first-steps.json`, so a step appears only when its pack is installed, and `kit doctor` marks
-  each step done or open.
+  `first-steps.json`, so a step appears only when its pack is installed, a later pack can replace
+  a step by its id (workflow turns the manual repository step into `make repo-setup`), and
+  `kit doctor` marks each step done or open.
 
 ### Changed
 - **`make help` groups targets by pack** instead of one alphabetical list.
+
+## [0.9.0] — unreleased
+
+### Added
+- **`make deploy env=<environment> [version=<tag>]`** (core): runs the project's `DEPLOY_CMD` with
+  `DEPLOY_ENV` and `DEPLOY_VERSION`, and refuses to run without an environment.
+- **cicd-actions: a deploy workflow skeleton.** `deploy.yml` starts on a release tag or by hand,
+  waits for approval on the GitHub Environment it names, and runs `make deploy`. It names no
+  provider, and is off until the repository variable `DEPLOY_ENABLED=true` is set.
+- **release: an observability checklist** (structured logs, error tracking, health endpoint, alert
+  owner) that the project fills in, and `/pre-release-audit` checks as dimension 11.
+- **release: an Incident issue template and a blameless review template**, linked from the
+  runbook and the rollback section of the strategy.
+
+
+### Added
+- **`stack-node`, the first stack pack.** A Node starter with no dependencies: `make/stack.mk` sets
+  `make check`, `make test`, `make e2e` and `make dev`, and the project gets a small HTTP app, a
+  unit test, an end-to-end test that starts the real server, `.nvmrc` and a lockfile. All three
+  commands pass right after `kit init --packs …,stack-node`, locally and in the cicd-actions CI.
+- **Without a stack pack, `make check`, `make test` and `make e2e` show an example** of setting
+  the commands by hand next to the "not set" message.
+
+
+### Added
+- **A contract for running the project locally.** core adds `make dev` (`DEV_CMD`),
+  `make services-up` (`SERVICES_UP_CMD`) and `make services-down` (`SERVICES_DOWN_CMD`), set the
+  same way as the three commands. `make dev` says when it is not set; the services targets do
+  nothing when the project has no services.
+- **The e2e CI job starts and stops services** with those targets, and `/write-e2e` uses them.
+- **The instructions say where seed data lives and that it is never production data**, and the
+  project section has a "Local environment" entry to fill in.
+
+### Changed
+- A project installed earlier keeps its own `Makefile`: add `DEV_CMD ?=`, `SERVICES_UP_CMD ?=`
+  and `SERVICES_DOWN_CMD ?=` there to set them. The targets work without those lines.
+
+
+### Added
+- **The kit is reachable from an installed project.** core installs `scripts/kit/kit`, a wrapper
+  that finds the kit by itself: `KIT=<dir>`, then `../dev-kit`, then a clone it keeps in
+  `~/.cache/dev-kit`. From the cache, `update` runs the newest kit and every other command runs
+  the commit the project was installed from. It warns when a checkout is older than the project.
+- **`make kit-update` and `make kit-add pack=…`**, and `make kit-doctor` no longer needs `KIT=`.
+- **cicd-actions: optional `kit doctor` step in CI**, switched on with the repository variable
+  `RUN_KIT_DOCTOR=true`.
+
+
+### Added
+- **The files the instructions refer to now exist after install.** core installs `.env.example`,
+  a short `README.md`, `SECURITY.md` (private reporting through GitHub) and `.github/CODEOWNERS`;
+  workflow installs `docs/architecture/` with an ADR template and an index, and the Solutions
+  Architect agent points at them. Each is installed once and then belongs to the project: a file
+  that already exists is never overwritten, at `kit init` or `kit update`.
+- **`kit init --owner @user|@org/team`** writes the default owner to `.github/CODEOWNERS`. Without
+  it the file has no owner and `kit doctor` says so (advisory).
+
+
+### Fixed
+- **db-safety: the Copilot fallback scan cannot lose a match.** Without Node, `guard-tool.sh`
+  piped the payload into `grep -q` under `pipefail`, where an early match can be reported as a
+  failure and the destructive command is not denied. It now reads the payload without a pipe.
+  Found by shellcheck 0.12 (SC2337).
+
+## [0.4.1] — unreleased
+
+### Fixed
+- **A stock Mac gets a clear message instead of a syntax error.** The scripts a project receives
+  in `scripts/kit/` (`workflow-board.sh`, `workflow-repo.sh`, `workflow-worktree.sh`,
+  `release-bump.sh`) now start with the same bash 4 guard as `bin/kit`, so a teammate on macOS's
+  bash 3.2 is told to `brew install bash`.
+- **`kit doctor` checks the bash on `PATH`** and fails with the fix when it is older than 4.
+
+## [0.4.0] — unreleased
+
+### Added
+- **`make repo-setup` (workflow pack): the server-side half of the gates.** It creates the GitHub
+  repository if it is missing (private unless `visibility=public`), adds `origin`, pushes the
+  first commit, makes squash the only merge method and puts a ruleset on the default branch:
+  changes only by pull request, no force-push, no deletion, and the `CI result` check required
+  when the project has the cicd-actions workflow. It is a dry run unless `apply=1`, changes only
+  what differs, and keeps rules, required checks and approval counts added by hand.
+- **`kit doctor` reports whether the default branch is protected on GitHub** (when `gh` is
+  authenticated). It is advisory and does not change doctor's exit status.
+- `kit init` names `make repo-setup` as the next step when the workflow pack is installed.
+
+## [0.3.1] — unreleased
 
 ### Fixed
 - **A new project can publish its first commit.** The core pre-push hook refused every push of

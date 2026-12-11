@@ -43,6 +43,10 @@ doctor` shows each as done (✅), open (☐) or not tracked (·).
 (an `origin` remote exists), `board` (`BOARD_NUMBER` is set), or `none` for a step only a person
 can confirm. A new check is a case in `step_done` in `bin/kit`, with a test.
 
+A step whose `id` an earlier pack already used **replaces** that step, in its place in the list.
+Use it when your pack automates what the earlier step did by hand (workflow replaces core's
+`repository` step with `make repo-setup`); otherwise give the step an id of its own.
+
 ## Placeholders
 
 Text files are rendered on copy. Use only these variables (from the project's `.kit/kit.json`):
@@ -56,6 +60,7 @@ Text files are rendered on copy. Use only these variables (from the project's `.
 | `{{DEFAULT_BRANCH}}` | `main` |
 | `{{BOARD_NUMBER}}` | GitHub Project number; may be empty — scripts read `.kit/kit.json` at run time instead |
 | `{{KIT_VERSION}}` | `0.3.0` |
+| `{{CODE_OWNER}}` | `@acme/maintainers`, from `kit init --owner`; empty when not given — core's `CODEOWNERS` only |
 | `{{HUB_TARGET}}` / `{{HUB_ARTIFACT_SLUG}}` | `pages` (`pages`·`artifact`·`both`·`none`, set by `kit init --hub`) / `""` until the hub pack's first artifact publish — hub pack only |
 
 A file that must contain a literal `{{X}}` for some other templating system cannot be
@@ -67,6 +72,11 @@ Packs never call stack-specific commands. They rely on:
 
 - **`make check` / `make test` / `make e2e`** — set per project via `CHECK_CMD`, `TEST_CMD`,
   `E2E_CMD` (core `Makefile`, or a stack pack's `make/stack.mk`).
+- **`make dev` / `make services-up` / `make services-down`** — running the project locally, set
+  via `DEV_CMD`, `SERVICES_UP_CMD`, `SERVICES_DOWN_CMD`. Optional: the services targets do nothing
+  when unset, so a pack or workflow may call them in any project. A stack pack sets all six.
+- **`make deploy env=<environment> [version=<tag>]`** — runs `DEPLOY_CMD` with `DEPLOY_ENV` and
+  `DEPLOY_VERSION`. Optional; no provider is named outside a stack or provider pack.
 - **`make/<pack>.mk`** — a pack's own make targets. The core `Makefile` includes `make/*.mk`.
   Every target has a `## description` so `make help` lists it. Name targets so they cannot
   collide with another pack's.
@@ -76,7 +86,9 @@ Packs never call stack-specific commands. They rely on:
   No project node IDs, field IDs or option IDs are ever written into a file.
 - **Git hooks** — add executable scripts to `.githooks/pre-commit.d/` or `.githooks/pre-push.d/`;
   never replace the core hooks.
-- **Scripts** go in `scripts/kit/<pack>-*.sh` (bash, `set -euo pipefail`, shellcheck-clean) or
+- **Scripts** go in `scripts/kit/<pack>-*.sh` (bash, `set -euo pipefail`, shellcheck-clean, and
+  the bash 4 guard from an existing script right after it: a stock Mac runs them with bash 3.2,
+  and the guard turns a syntax error into a message that says what to install) or
   `scripts/kit/<pack>-*.mjs` (Node ≥ 18, standard library only — Node is always present because
   Claude Code needs it). No npm dependencies in kit tooling.
 - **AI surfaces are authored once, in Claude Code's format** — commands in `.claude/commands/`,
@@ -106,6 +118,14 @@ A pack that ships a hook ships **one Node script** that accepts both payloads �
 denies the tool call when a hook exits non-zero, so a hook exits 0 and decides through its JSON;
 a crash must allow, not brick the agent. Every hook has a `node:test` suite. The `guards` and
 `db-safety` packs are the reference.
+
+## Stack packs
+
+A `stack-*` pack is the only place a toolchain may be named. It ships `make/stack.mk`, which sets
+the six commands only when the project has not (`ifeq ($(strip $(CHECK_CMD)),)`), the toolchain
+pin the CI setup action reads, a lockfile, and starter code whose check, test and e2e pass on a
+fresh clone: the kit's tests run them. Starter files are `seedOnly`; `make/stack.mk` is kit-owned.
+`stack-node` is the model.
 
 ## Catalogs and plugins
 

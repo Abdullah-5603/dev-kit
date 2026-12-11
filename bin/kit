@@ -5,6 +5,7 @@
 #   kit init <dir> --name <Name> --repo <owner/repo> [--packs a,b] [--board <n>] [--branch main]
 #                  [--hub pages|artifact|both|none]   where the hub pack publishes (default: pages)
 #                  [--mcp a,b] [--skills a,b]         MCP servers / third-party skills from the catalogs
+#                  [--owner @user|@org/team]          default owner written to .github/CODEOWNERS
 #   kit add <pack>[,<pack>...]   [--project <dir>]   add packs to an installed project
 #   kit update                   [--project <dir>]   pull newer pack files, keep local edits
 #   kit doctor                   [--project <dir>]   check prerequisites and project health
@@ -191,7 +192,8 @@ install_pack_files() {
 apply_packs() { # apply_packs <project> <mode> — (re)install every pack listed in the lock
   local proj="$1" mode="$2"
   local lock="$proj/.kit/kit.json"
-  local vars; vars="$(jq -c '.vars' "$lock")"
+  # Defaults first: a project installed before a variable existed still renders it.
+  local vars; vars="$(jq -c '{CODE_OWNER: ""} + .vars' "$lock")"
   local -a packs
   mapfile -t packs < <(jq -r '.packs[]' "$lock")
   local p
@@ -227,14 +229,19 @@ ai_sync() { # mirror .claude/ agents, skills and rules for Copilot (core pack sc
 # are set), commit (the repository has a commit), remote (an origin remote exists), board
 # (BOARD_NUMBER is set), none (a human step the kit cannot see).
 first_steps() { # first_steps <project> — prints "<check>\t<text>" per step, rendered, in pack order
-  local proj="$1" lock="$1/.kit/kit.json" vars p f
-  vars="$(jq -c '.vars' "$lock")"
+  # A later pack may replace an earlier pack's step by giving the same id: the step keeps its
+  # place in the list (workflow turns core's manual "create the repository" into `make repo-setup`).
+  local proj="$1" lock="$1/.kit/kit.json" p
+  local -a files=()
   for p in $(jq -r '.packs[]' "$lock"); do
-    f="$PACKS_DIR/$p/first-steps.json"
-    [[ -f "$f" ]] || continue
-    jq -r '.[] | [.check, .text] | @tsv' "$f" | jq -Rr --argjson v "$vars" '
-      reduce ($v | to_entries[]) as $e (.; gsub("\\{\\{" + $e.key + "\\}\\}"; ($e.value | tostring)))'
+    if [[ -f "$PACKS_DIR/$p/first-steps.json" ]]; then files+=("$PACKS_DIR/$p/first-steps.json"); fi
   done
+  ((${#files[@]})) || return 0
+  jq -rs --argjson v "$(jq -c '.vars' "$lock")" '
+    reduce (add[]) as $s ([];
+      if any(.[]; .id == $s.id) then map(if .id == $s.id then $s else . end) else . + [$s] end)
+    | .[] | [.check, (.text as $t | reduce ($v | to_entries[]) as $e ($t;
+        gsub("\\{\\{" + $e.key + "\\}\\}"; ($e.value | tostring))))] | @tsv' "${files[@]}"
 }
 
 step_done() { # step_done <project> <check> — exit 0 when done; 2 when the kit cannot tell
@@ -293,7 +300,7 @@ cmd_list() {
 }
 
 cmd_init() {
-  local dir="" name="" repo="" pack_list="" board="" branch="main" hub="pages" mcp_list="" skill_list=""
+  local dir="" name="" repo="" pack_list="" board="" branch="main" hub="pages" mcp_list="" skill_list="" owner=""
   while (($#)); do
     case "$1" in
       --mcp) mcp_list="$2"; shift 2 ;;
@@ -303,6 +310,7 @@ cmd_init() {
       --packs) pack_list="$2"; shift 2 ;;
       --board) board="$2"; shift 2 ;;
       --hub) hub="$2"; shift 2 ;;
+      --owner) owner="$2"; shift 2 ;;
       --branch) branch="$2"; shift 2 ;;
       -*) die "unknown option $1" ;;
       *) dir="$1"; shift ;;
@@ -313,6 +321,8 @@ cmd_init() {
   [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--repo must look like owner/repo"
   [[ -z "$board" || "$board" =~ ^[0-9]+$ ]] || die "--board must be a GitHub Project number"
   [[ "$hub" =~ ^(pages|artifact|both|none)$ ]] || die "--hub must be pages, artifact, both or none"
+  [[ -z "$owner" || "$owner" == @* ]] || owner="@$owner"
+  [[ -z "$owner" || "$owner" =~ ^@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]+)?$ ]] || die "--owner must be a GitHub user or team: @user or @org/team"
   local m s
   IFS=',' read -r -a mcp_names <<<"$mcp_list"
   for m in "${mcp_names[@]}"; do [[ -z "$m" ]] || mcp_known "$m" || die "unknown MCP server '$m' (run: kit mcp list)"; done
@@ -329,14 +339,14 @@ cmd_init() {
   local slug; slug="$(tr '[:upper:] ' '[:lower:]-' <<<"$name" | tr -cd 'a-z0-9-')"
   mkdir -p "$dir/.kit"
   jq -n --arg name "$name" --arg slug "$slug" --arg repo "$repo" --arg board "$board" --arg hub "$hub" \
-        --arg branch "$branch" --arg kv "$KIT_VERSION" \
+        --arg branch "$branch" --arg kv "$KIT_VERSION" --arg owner "$owner" \
         --argjson packs "$(printf '%s\n' "${ordered[@]}" | jq -R . | jq -s .)" '{
       kitVersion: $kv, packs: $packs,
       vars: {
         PROJECT_NAME: $name, PROJECT_SLUG: $slug,
         GITHUB_REPO: $repo, GITHUB_OWNER: ($repo | split("/")[0]), GITHUB_REPO_NAME: ($repo | split("/")[1]),
         DEFAULT_BRANCH: $branch, BOARD_NUMBER: $board, KIT_VERSION: $kv,
-        HUB_TARGET: $hub, HUB_ARTIFACT_SLUG: ""
+        HUB_TARGET: $hub, HUB_ARTIFACT_SLUG: "", CODE_OWNER: $owner
       },
       files: {}
     }' > "$dir/.kit/kit.json"
@@ -390,12 +400,41 @@ cmd_update() {
   fi
 }
 
+# Advisory: the default branch should be protected on GitHub, because local hooks can be skipped.
+# Needs an authenticated gh; says nothing otherwise. Never changes doctor's exit status: a
+# private repository on a free plan cannot be protected, and that is not an install problem.
+doctor_branch_protection() {
+  local dir="$1" repo branch rules hint=""
+  command -v gh >/dev/null 2>&1 || return 0
+  gh auth status >/dev/null 2>&1 || return 0
+  repo="$(jq -r '.vars.GITHUB_REPO // empty' "$dir/.kit/kit.json")"
+  branch="$(jq -r '.vars.DEFAULT_BRANCH // "main"' "$dir/.kit/kit.json")"
+  [[ "$repo" == */* ]] || return 0
+  [[ -f "$dir/scripts/kit/workflow-repo.sh" ]] && hint=" (run: make repo-setup)"
+  if ! gh api "repos/$repo" >/dev/null 2>&1; then
+    warn "$repo is not on GitHub yet, or gh cannot see it$hint"; return 0
+  fi
+  rules="$(gh api "repos/$repo/rules/branches/$branch" 2>/dev/null || echo '[]')"
+  if jq -e 'map(.type) | index("pull_request") != null' <<<"$rules" >/dev/null 2>&1 \
+     || [[ "$(gh api "repos/$repo/branches/$branch" --jq .protected 2>/dev/null || true)" == true ]]; then
+    info "✅ $branch is protected on GitHub"
+  else
+    warn "$branch is not protected on GitHub: a push with --no-verify would land$hint"
+  fi
+  return 0
+}
+
 cmd_doctor() {
   local dir; dir="$(project_dir "$@")"
   local ok=0
   for t in git jq gh node; do
     if command -v "$t" >/dev/null 2>&1; then info "✅ $t"; else warn "$t not found"; ok=1; fi
   done
+  # The bash that `env` resolves, not the one running kit: the project's scripts/kit/*.sh use it.
+  local bash_major
+  bash_major="$(bash -c 'echo "${BASH_VERSINFO[0]}"' 2>/dev/null || true)"
+  if [[ "$bash_major" =~ ^[0-9]+$ ]] && ((bash_major >= 4)); then info "✅ bash $bash_major on PATH"
+  else warn "bash on PATH is ${bash_major:-missing}, the kit's scripts need 4+ (macOS ships 3.2): brew install bash, and keep Homebrew's bin before /bin on PATH"; ok=1; fi
   local f
   for f in "${INSTRUCTION_FILES[@]:1}"; do
     if cmp -s "$dir/CLAUDE.md" "$dir/$f"; then info "✅ $f in sync with CLAUDE.md"
@@ -413,6 +452,13 @@ cmd_doctor() {
     if node "$dir/scripts/kit/core-ai-sync.mjs" --root "$dir" --check >/dev/null 2>&1; then info "✅ Copilot copies of .claude/ agents, skills and rules in sync"
     else warn "Copilot copies of .claude/ agents, skills or rules are stale (run: make ai-sync)"; ok=1; fi
   fi
+  # Advisory, like branch protection: a project may add owners later, or not be on GitHub.
+  if [[ -f "$dir/.github/CODEOWNERS" ]]; then
+    if grep -qE '^\*[[:space:]]*$' "$dir/.github/CODEOWNERS"; then
+      warn ".github/CODEOWNERS has no default owner: put a @user or @org/team after the '*'"
+    else info "✅ .github/CODEOWNERS names an owner"; fi
+  fi
+  doctor_branch_protection "$dir"
   info "First steps (✅ done, ☐ open, · done by you, not tracked):"
   print_first_steps "$dir" status
   info "kit version: $(jq -r .kitVersion "$dir/.kit/kit.json") · packs: $(jq -r '.packs | join(", ")' "$dir/.kit/kit.json")"
@@ -576,7 +622,7 @@ main() {
     skills) cmd_skills "$@" ;;
     mcp) cmd_mcp "$@" ;;
     version|--version) echo "$KIT_VERSION" ;;
-    help|-h|--help) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    help|-h|--help) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) die "unknown command '$cmd' (try: kit help)" ;;
   esac
 }
